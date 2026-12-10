@@ -6,16 +6,9 @@ from typing import List
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from .models import Conflict, DataProfile, Outcome, Warning
+from .models import Conflict, DataProfile, Outcome, STAGE_ORDER, Warning
 
-_STAGE_ORDER = [
-    "offer sent",
-    "interview scheduled",
-    "interview requested",
-    "assessment completed",
-    "send assessment",
-    "new candidate",
-]
+_STAGE_ORDER = list(reversed(STAGE_ORDER))
 
 _COLS = [
     "Candidate Name", "Email", "Job Title", "Status",

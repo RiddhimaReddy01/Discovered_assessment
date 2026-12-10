@@ -36,11 +36,11 @@ def main() -> None:
     rows, issues = validate(headers, row_iter)
     all_issues.extend(issues)
 
-    data_profile = profile(rows)       # snapshot before normalization
-    rows_read = data_profile.rows_read
-
     rows, issues = normalize(rows)
     all_issues.extend(issues)
+
+    data_profile = profile(rows)
+    rows_read = data_profile.rows_read
 
     rows, conflicts = deduplicate(rows)
     merged_duplicates = len(conflicts)
@@ -83,7 +83,7 @@ def main() -> None:
     os.makedirs(os.path.dirname(args.history) or ".", exist_ok=True)
     with open(args.history, "w") as fh:
         json.dump({
-            "stuck_keys": sorted(new_stuck_keys),
+            "stuck_keys": [{"key": k, "days_stuck": d} for k, d in sorted(new_stuck_keys.items())],
             "last_run": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }, fh, indent=2)
 

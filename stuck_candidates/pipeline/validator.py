@@ -19,7 +19,7 @@ def validate(headers: List[str], row_iter: Iterator[dict]) -> Tuple[List[dict], 
         print(f"ERROR: Missing required columns: {', '.join(sorted(missing))}", file=sys.stderr)
         sys.exit(1)
 
-    rows = list(row_iter)
+    rows = list(row_iter)  # shortcut: full materialisation; streaming not wired past here; re-visit if files exceed ~100k rows
     if not rows:
         print("ERROR: No applicants found — file is empty or header-only.", file=sys.stderr)
         sys.exit(1)

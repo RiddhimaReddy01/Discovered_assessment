@@ -24,9 +24,9 @@ def test_status_and_manager_counts():
 
 def test_date_range():
     rows = [
-        _row("New Candidate", "Dana Wu", "2024-03-01"),
-        _row("New Candidate", "Dana Wu", "2024-01-15"),
-        _row("New Candidate", "Dana Wu", "2024-06-20"),
+        {**_row("New Candidate", "Dana Wu", "2024-03-01"), "status_date": "2024-03-01"},
+        {**_row("New Candidate", "Dana Wu", "2024-01-15"), "status_date": "2024-01-15"},
+        {**_row("New Candidate", "Dana Wu", "2024-06-20"), "status_date": "2024-06-20"},
     ]
     p = profile(rows)
     assert p.date_min == "2024-01-15"

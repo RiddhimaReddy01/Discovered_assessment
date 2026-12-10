@@ -1,23 +1,13 @@
 from typing import List, Tuple
 
-from .models import Conflict
-
-# Used only for backward-move detection; order = earliest → latest in funnel
-_STAGE_ORDER = [
-    "new candidate",
-    "send assessment",
-    "assessment completed",
-    "interview requested",
-    "interview scheduled",
-    "offer sent",
-]
+from .models import Conflict, STAGE_ORDER
 
 
 def _stage_rank(status: str) -> int:
     try:
-        return _STAGE_ORDER.index(status)
+        return STAGE_ORDER.index(status)
     except ValueError:
-        return len(_STAGE_ORDER)  # unknown status ranks after all known stages
+        return len(STAGE_ORDER)  # unknown status ranks after all known stages
 
 
 def deduplicate(rows: List[dict]) -> Tuple[List[dict], List[Conflict]]:

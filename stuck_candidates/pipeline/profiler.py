@@ -14,7 +14,7 @@ def profile(rows: List[dict]) -> DataProfile:
         manager = row.get("Hiring Manager", "").strip()
         p.manager_counts[manager] = p.manager_counts.get(manager, 0) + 1
 
-        d = row.get("Status Date", "").strip()
+        d = row.get("status_date")
         if d:
             dates.append(d)
 

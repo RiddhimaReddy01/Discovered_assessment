@@ -37,3 +37,13 @@ class DataProfile:
     manager_counts: dict = field(default_factory=dict)
     date_min: Optional[str] = None
     date_max: Optional[str] = None
+
+
+STAGE_ORDER = [
+    "new candidate",
+    "send assessment",
+    "assessment completed",
+    "interview requested",
+    "interview scheduled",
+    "offer sent",
+]

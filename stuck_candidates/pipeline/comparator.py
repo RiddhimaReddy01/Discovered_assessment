@@ -6,11 +6,11 @@ from typing import List, Optional, Tuple
 from .models import Warning
 
 
-def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warning], Optional[str], set]:
+def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warning], Optional[str], dict]:
     if os.path.exists(history_path):
         with open(history_path) as fh:
             history = json.load(fh)
-        prev_keys: set = set(history.get("stuck_keys", []))
+        prev_keys: set = {(item["key"] if isinstance(item, dict) else item) for item in history.get("stuck_keys", [])}
         last_run_date: Optional[str] = history.get("last_run")
         first_run = False
     else:
@@ -21,7 +21,7 @@ def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warni
     all_current_keys = {f"{r.get('email_norm', '')}|{r.get('job_norm', '')}" for r in rows}
 
     out: List[dict] = []
-    new_stuck_keys: set = set()
+    new_stuck_keys: dict = {}
 
     for row in rows:
         r = dict(row)
@@ -29,7 +29,7 @@ def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warni
         key = f"{r.get('email_norm', '')}|{r.get('job_norm', '')}"
 
         if outcome in ("stuck", "stuck_unassigned"):
-            new_stuck_keys.add(key)
+            new_stuck_keys[key] = r.get("days_stuck") or 0
             r["wow_label"] = "first run" if first_run else ("still stuck" if key in prev_keys else "new")
         elif not first_run and key in prev_keys:
             r["wow_label"] = "moved on"

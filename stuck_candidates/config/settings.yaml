@@ -1,0 +1,12 @@
+run_date: auto          # or YYYY-MM-DD to override
+
+day_limits:
+  New candidate: 7
+  Send Assessment: 7
+  Assessment Completed: 3
+  Interview Requested: 3
+  Interview Scheduled: 7
+  Offer Sent: 7
+
+terminal_statuses:
+  - Rejected

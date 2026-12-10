@@ -1,0 +1,12 @@
+{
+  "stuck_keys": [
+    "alice.marsh@example.com|office assistant",
+    "ben.kim@example.com|electrician",
+    "bob.chen@example.com|plumber",
+    "hana.lee@example.com|hvac technician",
+    "ivan.santos@example.com|plumber",
+    "kai.brown@example.com|plumber",
+    "kai.lopez@example.com|office assistant"
+  ],
+  "last_run": "2026-12-10 17:39"
+}

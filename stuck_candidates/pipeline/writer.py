@@ -161,7 +161,7 @@ def _write_changes_tab(wb: Workbook, rows: List[dict], last_run_date: str = None
     else:
         _write_header(ws, cols, widths)
         data_start = 2
-    for i, row in enumerate([r for r in rows if r.get("wow_label") in ("Newly stuck", "Resolved")], data_start):
+    for i, row in enumerate([r for r in rows if r.get("wow_label") in ("new", "moved on")], data_start):
         ws.cell(i, 1, row.get("Candidate Name", ""))
         ws.cell(i, 2, row.get("Email", ""))
         ws.cell(i, 3, row.get("Job Title", ""))
@@ -189,7 +189,6 @@ def _write_import_summary_tab(wb: Workbook, issues: list, profile: DataProfile, 
         ws.cell(6, 1, "No issues found.")
         return
 
-    idx_lookup = {i: r for i, r in enumerate(rows)}
     key_lookup = {(r.get("email_norm", ""), r.get("job_norm", "")): r for r in rows}
 
     cols = ["Candidate", "Email", "Job Title", "Issue Type", "Problem", "What to do"]
@@ -199,15 +198,19 @@ def _write_import_summary_tab(wb: Workbook, issues: list, profile: DataProfile, 
     for i, issue in enumerate(issue_rows, 7):
         if isinstance(issue, Warning):
             if issue.row_index >= 0:
-                r = idx_lookup.get(issue.row_index, {})
+                ws.cell(i, 1, issue.name or "—")
+                ws.cell(i, 2, issue.email or "—")
+                ws.cell(i, 3, "—")
             elif issue.field == "wow":
                 parts = issue.raw_value.split("|", 1)
                 r = key_lookup.get((parts[0], parts[1] if len(parts) > 1 else ""), {})
+                ws.cell(i, 1, r.get("Candidate Name", "—"))
+                ws.cell(i, 2, r.get("Email", "—"))
+                ws.cell(i, 3, r.get("Job Title", "—"))
             else:
-                r = {}
-            ws.cell(i, 1, r.get("Candidate Name", "—"))
-            ws.cell(i, 2, r.get("Email", "—"))
-            ws.cell(i, 3, r.get("Job Title", "—"))
+                ws.cell(i, 1, "—")
+                ws.cell(i, 2, "—")
+                ws.cell(i, 3, "—")
             ws.cell(i, 4, _issue_type(issue))
             ws.cell(i, 5, _plain_message(issue))
             ws.cell(i, 6, _what_to_do(issue))

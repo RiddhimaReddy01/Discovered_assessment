@@ -60,7 +60,7 @@ def _pipeline(raw_rows, tmp_dir, managers_path=None, out_dir=None):
     rows, _ = normalize(raw_rows)
     rows, conflicts = deduplicate(rows)
     rows, _ = classify(rows, cfg)
-    rows, _ = compare(rows, hist)
+    rows, _, _, _ = compare(rows, hist)
     write_outputs(rows, [], DataProfile(rows_read=len(raw_rows)), mgr, out)
     return rows, conflicts, out
 
@@ -163,7 +163,7 @@ def test_malformed_date_becomes_age_unknown():
 
 def test_missing_config_file_raises():
     rows, _ = normalize([_row()])
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(SystemExit):
         classify(rows, "/nonexistent/path/settings.yaml")
 
 

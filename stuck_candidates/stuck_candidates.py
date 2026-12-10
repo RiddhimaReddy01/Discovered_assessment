@@ -2,7 +2,10 @@
 """CLI entry point: one CSV in, one Excel workbook per manager + summary workbook out."""
 
 import argparse
+import json
+import os
 import sys
+from datetime import datetime
 
 from pipeline.classifier import classify
 from pipeline.comparator import compare
@@ -46,7 +49,7 @@ def main() -> None:
     rows, issues = classify(rows, args.config)
     all_issues.extend(issues)
 
-    rows, issues, last_run_date = compare(rows, args.history)
+    rows, issues, last_run_date, new_stuck_keys = compare(rows, args.history)
     all_issues.extend(issues)
 
     # Row accounting invariant — stop before writing if numbers diverge
@@ -76,6 +79,13 @@ def main() -> None:
         sys.exit(1)
 
     write_outputs(rows, all_issues, data_profile, args.managers, args.out, last_run_date)
+
+    os.makedirs(os.path.dirname(args.history) or ".", exist_ok=True)
+    with open(args.history, "w") as fh:
+        json.dump({
+            "stuck_keys": sorted(new_stuck_keys),
+            "last_run": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }, fh, indent=2)
 
     stuck_total = counts[Outcome.STUCK] + counts[Outcome.STUCK_UNASSIGNED]
     print(

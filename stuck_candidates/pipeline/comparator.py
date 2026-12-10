@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple
 from .models import Warning
 
 
-def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warning], Optional[str]]:
+def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warning], Optional[str], set]:
     if os.path.exists(history_path):
         with open(history_path) as fh:
             history = json.load(fh)
@@ -30,9 +30,9 @@ def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warni
 
         if outcome in ("stuck", "stuck_unassigned"):
             new_stuck_keys.add(key)
-            r["wow_label"] = "" if first_run else ("Still waiting" if key in prev_keys else "Newly stuck")
+            r["wow_label"] = "first run" if first_run else ("still stuck" if key in prev_keys else "new")
         elif not first_run and key in prev_keys:
-            r["wow_label"] = "Resolved"
+            r["wow_label"] = "moved on"
         else:
             r["wow_label"] = None
 
@@ -43,11 +43,4 @@ def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warni
         issues.append(Warning(-1, "wow", key,
                               "candidate dropped from export (was stuck last run)"))
 
-    os.makedirs(os.path.dirname(history_path) or ".", exist_ok=True)
-    with open(history_path, "w") as fh:
-        json.dump({
-            "stuck_keys": sorted(new_stuck_keys),
-            "last_run": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        }, fh, indent=2)
-
-    return out, issues, last_run_date
+    return out, issues, last_run_date, new_stuck_keys

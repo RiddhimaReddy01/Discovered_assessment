@@ -18,6 +18,8 @@ class Warning:
     field: str
     raw_value: str
     message: str
+    name: str = ""
+    email: str = ""
 
 
 @dataclass

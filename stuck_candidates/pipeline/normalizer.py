@@ -50,7 +50,9 @@ def normalize(rows: List[dict]) -> Tuple[List[dict], List[Warning]]:
         parsed = _parse_date(raw_date)
         if parsed is None:
             msg = "status date is blank" if not raw_date.strip() else "unrecognised date format"
-            warnings.append(Warning(i, "Status Date", raw_date, msg))
+            warnings.append(Warning(i, "Status Date", raw_date, msg,
+                                    name=r.get("Candidate Name", ""),
+                                    email=r.get("Email", "")))
         r["status_date"] = parsed
 
         r["status_norm"] = r.get("Status", "").strip().lower()

@@ -1,3 +1,4 @@
+import sys
 from datetime import date, datetime
 from typing import List, Tuple
 
@@ -16,17 +17,31 @@ _NEXT_ACTIONS = {
 
 
 def classify(rows: List[dict], config_path: str) -> Tuple[List[dict], List[Warning]]:
-    with open(config_path) as fh:
-        cfg = yaml.safe_load(fh)
+    try:
+        with open(config_path) as fh:
+            cfg = yaml.safe_load(fh)
+    except FileNotFoundError:
+        print(f"ERROR: config file not found: {config_path}", file=sys.stderr); sys.exit(1)
+    except yaml.YAMLError as exc:
+        print(f"ERROR: settings.yaml is not valid YAML: {exc}", file=sys.stderr); sys.exit(1)
 
     run_date_cfg = cfg.get("run_date", "auto")
     if run_date_cfg == "auto":
         run_date = date.today()
     else:
-        run_date = datetime.strptime(str(run_date_cfg), "%Y-%m-%d").date()
+        try:
+            run_date = datetime.strptime(str(run_date_cfg), "%Y-%m-%d").date()
+        except ValueError:
+            print(f"ERROR: settings.yaml run_date must be YYYY-MM-DD or 'auto', got: {run_date_cfg!r}", file=sys.stderr); sys.exit(1)
 
     day_limits = {k.lower(): v for k, v in cfg.get("day_limits", {}).items()}
     terminal = {s.lower() for s in cfg.get("terminal_statuses", [])}
+
+    if not day_limits:
+        print("ERROR: settings.yaml has no day_limits — every candidate would be flagged as needs_review.", file=sys.stderr); sys.exit(1)
+    bad = [k for k, v in day_limits.items() if not isinstance(v, int) or v <= 0]
+    if bad:
+        print(f"ERROR: settings.yaml day_limits must be positive integers. Bad entries: {bad}", file=sys.stderr); sys.exit(1)
 
     out: List[dict] = []
     for row in rows:

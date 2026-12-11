@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stuck Candidates – Performance Test</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d1117;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Cascadia Code', 'Fira Mono', 'Consolas', monospace;
+  }
+  .window {
+    width: 820px;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.7);
+  }
+  .titlebar {
+    background: #21262d;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 13px; height: 13px; border-radius: 50%; }
+  .dot.red    { background: #ff5f57; }
+  .dot.yellow { background: #febc2e; }
+  .dot.green  { background: #28c840; }
+  .title-text {
+    flex: 1;
+    text-align: center;
+    color: #8b949e;
+    font-size: 13px;
+    margin-left: -37px;
+  }
+  .terminal {
+    background: #161b22;
+    padding: 20px 24px 28px;
+    min-height: 320px;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #c9d1d9;
+  }
+  .prompt  { color: #58a6ff; }
+  .cmd     { color: #e6edf3; }
+  .ok      { color: #3fb950; }
+  .dim     { color: #8b949e; }
+  .label   { color: #d2a8ff; }
+  .time    { color: #ffa657; }
+  .cursor  {
+    display: inline-block;
+    width: 9px; height: 15px;
+    background: #58a6ff;
+    vertical-align: middle;
+    animation: blink 1s step-start infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <div class="dot red"></div>
+    <div class="dot yellow"></div>
+    <div class="dot green"></div>
+    <div class="title-text">PowerShell – stuck_candidates</div>
+  </div>
+  <div class="terminal" id="term"></div>
+</div>
+
+<script>
+const term = document.getElementById('term');
+
+// Each entry: { type, text, delay }
+//   type: 'prompt' | 'output' | 'blank' | 'label'
+const script = [
+  { t:'label',  text:'# --- Run 1: standard column order (10,350 rows) ---', delay:400 },
+  { t:'blank',  delay:200 },
+  { t:'prompt', text:'python stuck_candidates.py tests/fixtures/large_10k.csv', delay:1200 },
+  { t:'output', text:'Done. 10350 rows read -> 4293 stuck candidates. Output: output/', delay:3800, cls:'ok' },
+  { t:'blank',  delay:300 },
+  { t:'prompt', text:'Measure-Command { python stuck_candidates.py tests/fixtures/large_10k.csv }', delay:1000 },
+  { t:'output', text:'TotalSeconds      : 3.77', delay:3900, cls:'time' },
+  { t:'blank',  delay:600 },
+
+  { t:'label',  text:'# --- Run 2: reordered + unknown column (same 10,350 rows) ---', delay:400 },
+  { t:'blank',  delay:200 },
+  { t:'prompt', text:'python stuck_candidates.py tests/fixtures/large_10k_reordered.csv', delay:1200 },
+  { t:'output', text:'Done. 10350 rows read -> 4293 stuck candidates. Output: output/', delay:3200, cls:'ok' },
+  { t:'blank',  delay:300 },
+  { t:'prompt', text:'Measure-Command { python stuck_candidates.py tests/fixtures/large_10k_reordered.csv }', delay:1000 },
+  { t:'output', text:'TotalSeconds      : 3.11', delay:3300, cls:'time' },
+  { t:'blank',  delay:600 },
+
+  { t:'label',  text:'# Both runs: exit 0, identical output, column order transparent', delay:500 },
+  { t:'blank',  delay:800 },
+];
+
+function appendLine(html) {
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  term.appendChild(div);
+}
+
+function typePrompt(text, resolve) {
+  const div = document.createElement('div');
+  div.innerHTML = '<span class="prompt">PS &gt; </span><span class="cmd"></span>';
+  term.appendChild(div);
+  const cmdSpan = div.querySelector('.cmd');
+  let i = 0;
+  const id = setInterval(() => {
+    cmdSpan.textContent += text[i++];
+    if (i >= text.length) { clearInterval(id); resolve(); }
+  }, 32);
+}
+
+let cursor;
+function showCursor() {
+  if (cursor) cursor.remove();
+  cursor = document.createElement('span');
+  cursor.className = 'cursor';
+  term.appendChild(cursor);
+}
+function hideCursor() { if (cursor) cursor.remove(); cursor = null; }
+
+async function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+(async () => {
+  showCursor();
+  await sleep(600);
+  for (const step of script) {
+    hideCursor();
+    await sleep(step.delay);
+
+    if (step.t === 'blank') {
+      appendLine('&nbsp;');
+    } else if (step.t === 'label') {
+      appendLine(`<span class="dim">${step.text}</span>`);
+      showCursor();
+    } else if (step.t === 'output') {
+      const cls = step.cls || '';
+      appendLine(`<span class="${cls}">${step.text}</span>`);
+      showCursor();
+    } else if (step.t === 'prompt') {
+      await new Promise(r => typePrompt(step.text, r));
+      showCursor();
+    }
+
+    term.scrollTop = term.scrollHeight;
+  }
+
+  // final idle cursor
+  showCursor();
+  document.title = 'DONE';   // signal to Playwright
+})();
+</script>
+</body>
+</html>

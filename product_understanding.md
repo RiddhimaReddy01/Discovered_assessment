@@ -183,3 +183,39 @@ Manager email addresses are not in the export. A small mapping file (manager nam
 - [ ] Is "today" the day the tool runs, or the day of the export?
 
 Reuse across customers: the stage order, day limits, next-action wording and column names are settings, not code. A new customer changes the settings file.
+
+## What to build next
+
+### For this customer
+
+The tool still requires the office manager to (a) export the CSV manually and (b) email the files herself. Those two manual steps are where the remaining two hours go. The next build removes them.
+
+**Step 1 — Scheduled auto-send.** Add an SMTP or SendGrid call at the end of the pipeline so each manager's workbook is emailed automatically after the run. The manager mapping already holds the email addresses; it just needs a sender credential in config. The office manager's job becomes: run one command on Monday morning, done.
+
+**Step 2 — Remove the export step.** Discovered likely has an API or a webhook. Subscribe to it so the tool pulls its own data on a schedule (a cron job or cloud scheduler), and the Monday manual export disappears entirely. If Discovered does not expose an API, a watched shared folder works as an interim: the manager drops the file in, the tool picks it up and runs.
+
+**Step 3 — Track the offer pipeline.** The export has no "Accepted" or "Hired" status, so accepted offers are invisible. The customer needs either a new status in Discovered or a manual column. Without it, an accepted offer looks stuck forever. Raising this with Discovered is the highest-value next conversation.
+
+### How it scales to 200 customers
+
+The pipeline is already built in layers, and every customer-specific value lives in config, not in code.
+
+**What reuses unchanged:**
+- The full pipeline (validate → normalize → deduplicate → classify → compare → write). It is stateless per run and has no assumptions about which ATS the data came from.
+- The `settings.yaml` schema — every ATS has stages and day limits. A new customer fills in the same schema with their own stage names and thresholds.
+- The `managers.csv` pattern — name-to-email mapping is universal.
+- The row-accounting invariant — the guarantee that every row is accounted for is a trust primitive every customer needs. It travels with the pipeline.
+- The EDA profiler — showing the customer what is in their file before acting on it is table stakes for any data workflow.
+
+**What needs adaptation per customer:**
+- **The reader.** Each ATS exports different column names and date formats. This is the only layer that changes per integration; a small adapter maps the ATS's column names onto the pipeline's internal field names.
+- **The history store.** The flat `history.json` works on one machine. At 200 customers run from a central service, history moves to a database table (one row per candidate key per run, tenant-scoped).
+- **The writer.** Some customers will want Slack notifications instead of Excel, or results posted back into the ATS. The writer becomes a pluggable adapter behind a small interface.
+
+**The resulting platform shape:**
+
+One central service receives a file or a webhook event per customer, looks up that customer's config folder (settings + managers + reader adapter), runs the same pipeline, and dispatches output through that customer's writer adapter. Adding customer 201 is: create a config folder, write a one-page reader adapter for their ATS, and register them. No pipeline code changes.
+
+**Where the limits are:**
+
+The deduplication key (email + job title) breaks if a customer's ATS does not export email addresses — some older systems only have candidate names. That would need a fallback key and a warning, not a code rewrite, but it is a known gap. The week-over-week comparison assumes the customer runs the tool on a consistent schedule; a customer who skips a week will see every candidate labelled "new this week" rather than "still stuck for three weeks." A database history with per-day snapshots would fix that, at the cost of a heavier dependency. At 200 customers both issues are likely to surface; they are the first things to harden before calling the pipeline a platform.

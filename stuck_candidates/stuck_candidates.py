@@ -89,7 +89,7 @@ def main() -> None:
 
     stuck_total = counts[Outcome.STUCK] + counts[Outcome.STUCK_UNASSIGNED]
     print(
-        f"Done. {rows_read} rows read → {stuck_total} stuck candidates. "
+        f"Done. {rows_read} rows read -> {stuck_total} stuck candidates. "
         f"Output: {args.out}/"
     )
 

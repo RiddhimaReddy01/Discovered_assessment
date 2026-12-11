@@ -12,8 +12,5 @@ session_logs/
 stuck_candidates/data/history.json
 stuck_candidates/output/
 
-# Generated large test fixtures (run tests/fixtures/generate_large.py to recreate)
-stuck_candidates/tests/fixtures/large_10k*.csv
-
 # Excel temp lock files
 ~$*.xlsx

@@ -1,48 +1,29 @@
-# How to record the demos
+# Demo recordings
 
-## Prerequisites (one-time)
-```bash
-# In WSL terminal:
-sudo apt install asciinema
+The `.cast` files are pre-generated — `record_cast.py` runs the real pipeline and
+writes valid asciinema v2 files with natural typing timing. No recording software needed.
+
+## Regenerate (if pipeline changes)
+
+```powershell
+# from stuck_candidates/
+python demo/record_cast.py demo1   # -> demo/demo1.cast  (47-row exercise sample)
+python demo/record_cast.py demo2   # -> demo/demo2.cast  (10k performance run)
 ```
 
-## Demo 1 — Exercise sample (47 candidates)
+## Play / share
 
-```bash
-# Open WSL terminal, navigate to the repo
-cd /mnt/c/Users/riddh/OneDrive/Desktop/application_system/stuck_candidates
+**Option A — asciinema.org (no install)**
+Upload `demo1.cast` or `demo2.cast` at https://asciinema.org/~new and share the link.
 
-# Record
-asciinema rec ../demo/demo1.cast --command "bash ../demo/demo1_commands.sh"
-
-# Play back to verify
-asciinema play ../demo/demo1.cast
+**Option B — convert to GIF (Windows, no sudo)**
+Download `agg.exe` from https://github.com/asciinema/agg/releases (single binary, no install):
+```powershell
+.\agg.exe demo\demo1.cast demo\demo1.gif
+.\agg.exe demo\demo2.cast demo\demo2.gif
 ```
 
-## Demo 2 — 10k performance & latency
-
+**Option C — play in WSL (if asciinema available)**
 ```bash
-cd /mnt/c/Users/riddh/OneDrive/Desktop/application_system/stuck_candidates
-
-# Record
-asciinema rec ../demo/demo2.cast --command "bash ../demo/demo2_commands.sh"
-
-# Play back to verify
-asciinema play ../demo/demo2.cast
+asciinema play /mnt/c/Users/riddh/OneDrive/Desktop/application_system/stuck_candidates/demo/demo1.cast
 ```
-
-## Convert .cast → GIF (optional)
-
-```bash
-# Install svg-term
-npm install -g svg-term-cli
-
-# Convert
-svg-term --in demo1.cast --out demo1.svg --window
-# Then open demo1.svg in a browser and screenshot/export as needed
-```
-
-## Notes
-- Both scripts use a typewriter effect and colour prompts — looks like a live human session.
-- The `.cast` files are the recordings; commit them to the repo after recording.
-- Do NOT commit `demo/demo1.cast` or `demo/demo2.cast` before they exist — git will just skip them.

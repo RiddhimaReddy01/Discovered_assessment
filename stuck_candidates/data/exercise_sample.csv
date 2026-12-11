@@ -1,0 +1,48 @@
+Candidate Name,Email,Job Title,Hiring Manager,Status,Status Date,Assessment Score
+Kai Lopez,kai.lopez@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-10 00:00:00
+Lena Lee,lena.lee@example.com,HVAC Technician,Mike Torres,Interview Requested,,64.0
+Carla Nguyen,carla.nguyen@example.com,HVAC Technician,Mike Torres,Interview Scheduled
+Hana Lee,hana.lee@example.com,HVAC Technician,Mike Torres,Send Assessment,2026-11-12 00:00:00
+Rosa Lopez,rosa.lopez@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-17 00:00:00,85.0
+Rosa Lopez,rosa.lopez@example.com,HVAC Technician,Mike Torres,Assessment Completed,2026-11-12 00:00:00
+Rosa Smith,rosa.smith@example.com,Electrician,,Offer Sent,2026-11-29 00:00:00,91.0
+Nia Brown,nia.brown@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-12 00:00:00,72.0
+Hana Smith,hana.smith@example.com,Electrician,,Assessment Completed,2026-11-21 00:00:00,64.0
+Jade Lee,jade.lee@example.com,HVAC Technician,Mike Torres,Rejected,2026-11-27 00:00:00,85.0
+Eli Kim,eli.kim@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-29 00:00:00,91.0
+Kai Brown,kai.brown@example.com,Plumber,Mike Torres,Interview Requested,2026-11-11 00:00:00
+Carla Patel,carla.patel@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-28 00:00:00,91.0
+Omar Patel,omar.patel@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-19 00:00:00,72.0
+Tara Smith,tara.smith@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-29 00:00:00,72.0
+Marco Garcia,marco.garcia@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-28 00:00:00,85.0
+Eli Garcia,eli.garcia@example.com,Electrician,,Assessment Completed,2026-11-22 00:00:00,64.0
+Hana Lopez,hana.lopez@example.com,HVAC Technician,Mike Torres,Send Assessment,2026-11-25 00:00:00
+Pia Lee,pia.lee@example.com,Customer Service Rep,Dana Wu,Interview Requested,,91.0
+Lena Lee,lena.lee@example.com,Electrician,,Interview Scheduled,2026-11-20 00:00:00,91.0
+Ben Kim,ben.kim@example.com,Electrician,,New candidate,2026-11-18 00:00:00,64.0
+Marco Reyes,marco.reyes@example.com,Customer Service Rep,Dana Wu,New candidate,2026-11-28 00:00:00,85.0
+Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,New candidate,2026-11-30 00:00:00,85.0
+Tara Reyes,tara.reyes@example.com,HVAC Technician,Mike Torres,Offer Sent,2026-11-24 00:00:00,85.0
+Lena Lee,lena.lee@example.com,Plumber,Mike Torres,Interview Requested,2026-11-15 00:00:00,64.0
+Pia Kim,pia.kim@example.com,Plumber,Mike Torres,Assessment Completed,2026-11-28 00:00:00,85.0
+Pia Lopez,pia.lopez@example.com,Electrician,,Interview Scheduled,2026-11-30 00:00:00,85.0
+Eli Santos,eli.santos@example.com,HVAC Technician,Mike Torres,Rejected,2026-11-14 00:00:00
+Ivan Santos,ivan.santos@example.com,Plumber,Mike Torres,Interview Scheduled,2026-11-25 00:00:00,91.0
+Quinn Brown,quinn.brown@example.com,Customer Service Rep,Dana Wu,Rejected,2026-11-11 00:00:00,64.0
+Hana Nguyen,hana.nguyen@example.com,Electrician,,New candidate,2026-11-15 00:00:00,85.0
+Pia Patel,pia.patel@example.com,Customer Service Rep,Dana Wu,Offer Sent,2026-11-11 00:00:00,85.0
+Lena Smith,lena.smith@example.com,Customer Service Rep,Dana Wu,Assessment Completed,2026-11-27 00:00:00,72.0
+Pia Lee,pia.lee@example.com,Electrician,,Assessment Completed,2026-11-30 00:00:00
+Dev Garcia,dev.garcia@example.com,Customer Service Rep,Dana Wu,Offer Sent,2026-11-15 00:00:00,85.0
+Carla Garcia,carla.garcia@example.com,Office Assistant,Dana Wu,Offer Sent,2026-11-18 00:00:00,72.0
+Fay Lopez,fay.lopez@example.com,HVAC Technician,Mike Torres,Rejected,2026-11-26 00:00:00,72.0
+Tara Lee,tara.lee@example.com,Office Assistant,Dana Wu,Send Assessment,2026-11-19 00:00:00
+Ana Smith,ana.smith@example.com,Electrician,,Send Assessment,2026-11-26 00:00:00,72.0
+Ana Patel,ana.patel@example.com,Customer Service Rep,Dana Wu,Interview Scheduled,2026-11-21 00:00:00,85.0
+Ivan Santos,ivan.santos@example.com,Office Assistant,Dana Wu,Assessment Completed,2026-11-26 00:00:00,64.0
+Sam Santos,sam.santos@example.com,Office Assistant,Dana Wu,Interview Scheduled,2026-11-14 00:00:00,91.0
+Ana Kim,ana.kim@example.com,Customer Service Rep,Dana Wu,Send Assessment,2026-11-11 00:00:00,72.0
+Eli Kim,eli.kim@example.com,Electrician,,Offer Sent,,91.0
+Quinn Santos,quinn.santos@example.com,Office Assistant,Dana Wu,Send Assessment,,85.0
+Hana Lee,hana.lee@example.com,HVAC Technician,Mike Torres,Send Assessment,2026-11-12 00:00:00
+Rosa Lopez,rosa.lopez@example.com,Plumber,Mike Torres,New candidate,2026-11-28 00:00:00

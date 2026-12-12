@@ -6,7 +6,6 @@ __pycache__/
 
 # Claude Code internals
 .claude/worktrees/
-session_logs/
 
 # Runtime state (re-created on each run)
 stuck_candidates/data/history.json

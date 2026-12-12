@@ -1,0 +1,11 @@
+Found 4 potential SELF-CORRECTIONS:
+
+[1] File: 505f175d-2e6d-4ea0-b00e-2dd9a72781a7.jsonl
+    Line: 159
+    Timestamp: 2026-12-10T23:10:08.403Z
+Traceback (most recent call last):
+  File "<stdin>", line 50, in <module>
+  File "C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.11_3.11.2544.0_x64__qbz5n2kfra8p0\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u2192' in position 311: character maps to <undefined>

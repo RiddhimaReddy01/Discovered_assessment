@@ -12,6 +12,8 @@ REQUIRED_COLUMNS = {
     "Hiring Manager",
 }
 
+KNOWN_OPTIONAL = {"Assessment Score"}
+
 
 def validate(headers: List[str], row_iter: Iterator[dict]) -> Tuple[List[dict], List[Warning]]:
     missing = REQUIRED_COLUMNS - set(headers)
@@ -25,7 +27,7 @@ def validate(headers: List[str], row_iter: Iterator[dict]) -> Tuple[List[dict], 
         sys.exit(1)
 
     issues: List[Warning] = []
-    extra = set(headers) - REQUIRED_COLUMNS
+    extra = set(headers) - REQUIRED_COLUMNS - KNOWN_OPTIONAL
     if extra:
         issues.append(Warning(-1, "headers", str(sorted(extra)),
                               f"extra columns (ignored): {', '.join(sorted(extra))}"))

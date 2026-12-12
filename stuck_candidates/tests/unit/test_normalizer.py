@@ -38,6 +38,18 @@ def test_normalize_warns_on_bad_date():
     assert out[0]["status_date"] is None
 
 
+def test_normalize_future_date_warns_but_keeps_status_date():
+    rows = [{
+        "Status Date": "9999-01-01", "Status": "New Candidate",
+        "Candidate Name": "A B", "Email": "a@b.com",
+        "Job Title": "Tech", "Hiring Manager": "",
+    }]
+    out, warnings = normalize(rows)
+    assert any(w.message == "status date is in the future" for w in warnings)
+    # kept so classifier can emit NEEDS_REVIEW (not AGE_UNKNOWN) using its run_date
+    assert out[0]["status_date"] == "9999-01-01"
+
+
 def test_normalize_builds_norm_keys():
     rows = [{
         "Status Date": "2024-01-01", "Status": "New Candidate",

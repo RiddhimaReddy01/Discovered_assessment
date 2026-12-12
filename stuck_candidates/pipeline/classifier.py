@@ -63,6 +63,14 @@ def classify(rows: List[dict], config_path: str) -> Tuple[List[dict], List[Warni
 
         status_date = datetime.strptime(r["status_date"], "%Y-%m-%d").date()
         days = (run_date - status_date).days
+
+        if days < 0:
+            r.update(outcome=Outcome.NEEDS_REVIEW.value, days_stuck=None,
+                     reason="status date is in the future",
+                     next_action="Correct the status date in ATS")
+            out.append(r)
+            continue
+
         r["days_stuck"] = days
 
         limit = day_limits.get(status)

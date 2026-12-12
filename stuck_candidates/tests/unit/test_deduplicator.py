@@ -42,6 +42,17 @@ def test_backward_move_flagged():
     assert "backward move" in conflicts[0].reason
 
 
+def test_anonymous_rows_not_merged():
+    # blank email + blank name — two distinct candidates that happen to share a job
+    rows = [
+        {**_row("", "tech", "2024-03-01"), "name_norm": ""},
+        {**_row("", "tech", "2024-03-02"), "name_norm": ""},
+    ]
+    out, conflicts = deduplicate(rows)
+    assert len(out) == 2, "anonymous rows must not be merged"
+    assert conflicts == []
+
+
 def test_three_rows_two_conflicts():
     rows = [
         _row("a@b.com", "tech", "2024-01-01"),

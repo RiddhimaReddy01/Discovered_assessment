@@ -152,6 +152,13 @@ def test_duplicate_rows_deduped_and_invariant_holds():
     assert len(rows) + len(conflicts) == len(raw)
 
 
+def test_future_date_becomes_needs_review():
+    raw = [_row("x@x.com", "New Candidate", "9999-01-01", "dana wu")]
+    with tempfile.TemporaryDirectory() as tmp:
+        rows, _, _ = _pipeline(raw, tmp)
+    assert rows[0]["outcome"] == Outcome.NEEDS_REVIEW.value
+
+
 def test_malformed_date_becomes_age_unknown():
     raw = [_row("x@x.com", "New Candidate", "not-a-date", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
@@ -172,6 +179,22 @@ def test_missing_managers_csv_still_writes():
     with tempfile.TemporaryDirectory() as tmp:
         _, _, out = _pipeline(raw, tmp, managers_path="/nonexistent/managers.csv")
         assert os.path.exists(os.path.join(out, "summary.xlsx"))
+
+
+def test_manager_name_collision_no_oversized_sheet():
+    """Two managers whose names share the first 31 chars must not produce a >31-char sheet tab."""
+    import openpyxl
+    long_a = "This Is An Extremely Long Manager Name A"
+    long_b = "This Is An Extremely Long Manager Name B"
+    raw = [
+        _row("a@x.com", "New Candidate", "2024-03-01", long_a),
+        _row("b@x.com", "New Candidate", "2024-03-01", long_b),
+    ]
+    with tempfile.TemporaryDirectory() as tmp:
+        _, _, out = _pipeline(raw, tmp)
+        wb = openpyxl.load_workbook(os.path.join(out, "summary.xlsx"))
+        for name in wb.sheetnames:
+            assert len(name) <= 31, f"sheet '{name}' is {len(name)} chars (Excel max is 31)"
 
 
 def test_corrupt_history_json_raises():

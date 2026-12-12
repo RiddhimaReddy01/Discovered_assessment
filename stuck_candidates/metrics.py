@@ -2,12 +2,14 @@
 import subprocess, sys, time, tracemalloc, importlib, os
 from pathlib import Path
 
-HERE = Path(__file__).parent.parent  # stuck_candidates/
+HERE = Path(__file__).parent  # stuck_candidates/
 
-FILES = [
-    ("large_10k.csv",           "10 k rows, original order"),
-    ("large_10k_reordered.csv", "10 k rows, reordered columns"),
+DEFAULT_FILES = [
+    ("Given_data.xlsx", "47 rows, given data"),
+    ("large_10k.csv",   "10 k rows, scale test"),
 ]
+
+FILES = [(Path(f).name, Path(f).name) for f in sys.argv[1:]] or DEFAULT_FILES
 
 CONFIG   = str(HERE / "config" / "settings.yaml")
 MANAGERS = str(HERE / "config" / "managers.csv")
@@ -33,19 +35,20 @@ def _run(csv_name: str) -> dict:
     t0 = time.perf_counter()
 
     headers, row_iter = read_csv(csv_path)
-    rows, _           = validate(headers, row_iter)
-    rows, _           = normalize(rows)
+    rows, issues      = validate(headers, row_iter)
+    rows, w           = normalize(rows);   issues += w
     data_profile      = profile(rows)
-    rows, _           = deduplicate(rows)
-    rows, _           = classify(rows, CONFIG)
-    rows, _, last_run, _ = compare(rows, hist)
-    write_outputs(rows, [], data_profile, MANAGERS, out_dir, last_run)
+    rows, w           = deduplicate(rows); issues += w
+    rows, w           = classify(rows, CONFIG); issues += w
+    rows, w, last_run, _ = compare(rows, hist); issues += w
+    write_outputs(rows, issues, data_profile, MANAGERS, out_dir, last_run)
 
     elapsed = time.perf_counter() - t0
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
 
-    # clean up tmp output so next run starts fresh
+    stuck = sum(1 for r in rows if r.get("outcome") in ("stuck", "stuck_unassigned"))
+
     import shutil
     shutil.rmtree(out_dir, ignore_errors=True)
     if os.path.exists(hist):
@@ -53,17 +56,19 @@ def _run(csv_name: str) -> dict:
 
     return {
         "rows":    data_profile.rows_read,
+        "stuck":   stuck,
+        "issues":  len(issues),
         "elapsed": elapsed,
         "rps":     data_profile.rows_read / elapsed,
         "peak_mb": peak / 1_048_576,
     }
 
 
-SEP  = "-" * 62
-HEAD = f"{'File':<36} {'Rows':>6} {'Time':>7} {'Rows/s':>8} {'Peak MB':>8}"
+SEP  = "-" * 82
+HEAD = f"{'File':<30} {'Rows Read':>10} {'Stuck':>6} {'Issues Found':>13} {'Time (s)':>9} {'Rows/sec':>9} {'Mem (MB)':>9}"
 
 print(f"\n{SEP}")
-print(f"  Stuck Candidates - Performance Metrics")
+print(f"  Stuck Candidates - Metrics")
 print(f"{SEP}")
 print(f"  {HEAD}")
 print(f"{SEP}")
@@ -71,6 +76,6 @@ print(f"{SEP}")
 for fname, label in FILES:
     print(f"  Running {label}...", flush=True)
     m = _run(fname)
-    print(f"\r  {label:<36} {m['rows']:>6} {m['elapsed']:>6.2f}s {m['rps']:>8,.0f} {m['peak_mb']:>7.1f}M")
+    print(f"\r  {label:<30} {m['rows']:>10} {m['stuck']:>6} {m['issues']:>13} {m['elapsed']:>9.2f} {m['rps']:>9,.0f} {m['peak_mb']:>8.1f}")
 
 print(f"{SEP}\n")

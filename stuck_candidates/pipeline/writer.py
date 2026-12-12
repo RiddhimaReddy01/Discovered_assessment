@@ -82,31 +82,35 @@ def write_outputs(
 
     stuck = [r for r in rows if r.get("outcome") == Outcome.STUCK.value]
     unassigned = [r for r in rows if r.get("outcome") == Outcome.STUCK_UNASSIGNED.value]
-    needs_review = [r for r in rows if r.get("outcome") == Outcome.NEEDS_REVIEW.value]
+    age_unknown = [r for r in rows if r.get("outcome") == Outcome.AGE_UNKNOWN.value]
 
+    # age_unknown with a manager goes to their tab; without goes to No Hiring Manager
     by_manager: dict = {}
-    for row in stuck:
+    for row in stuck + [r for r in age_unknown if r.get("manager_norm", "").strip()]:
         m = row.get("manager_norm", "").strip() or "unknown"
         by_manager.setdefault(m, []).append(row)
+    unassigned = unassigned + [r for r in age_unknown if not r.get("manager_norm", "").strip()]
 
     wb = Workbook()
     wb.remove(wb.active)
 
     _write_overview_tab(wb, rows, data_profile, run_date, issues, last_run_date)
 
+    used_titles: set = set()
     for manager_norm, m_rows in by_manager.items():
         m_info = managers.get(manager_norm, {"display_name": manager_norm, "email": ""})
-        ws = wb.create_sheet(title=m_info["display_name"][:31])
+        base = m_info["display_name"][:28]
+        title, n = base, 2
+        while title in used_titles:          # manual dedup; avoids openpyxl auto-suffix exceeding 31 chars
+            title = f"{base[:25]}_{n}"; n += 1
+        used_titles.add(title)
+        ws = wb.create_sheet(title=title)
         _write_candidate_rows(ws, _closest_to_hire_first(m_rows))
 
     ws = wb.create_sheet("No Hiring Manager")
     _write_candidate_rows(ws, _closest_to_hire_first(unassigned))
 
-    age_unknown = [r for r in rows if r.get("outcome") == Outcome.AGE_UNKNOWN.value]
-    ws = wb.create_sheet("Unknown Status")
-    _write_candidate_rows(ws, needs_review + age_unknown)
-
-    _write_changes_tab(wb, rows, last_run_date)
+    _write_changes_tab(wb, rows, issues, last_run_date)
     _write_import_summary_tab(wb, issues, data_profile, run_date, rows)
 
     wb.save(os.path.join(out_dir, "summary.xlsx"))
@@ -118,7 +122,7 @@ def _write_overview_tab(wb: Workbook, rows: List[dict], profile: DataProfile, ru
     ws.column_dimensions["B"].width = 20
 
     stuck_count = sum(1 for r in rows if r.get("outcome") in ("stuck", "stuck_unassigned"))
-    issue_count = sum(1 for i in issues if not (isinstance(i, Warning) and i.field == "headers"))
+    issue_count = sum(1 for i in issues if not (isinstance(i, Warning) and i.field in ("headers", "wow")))
 
     for row_num, (label, value) in enumerate([
         ("Run date", run_date),
@@ -143,7 +147,7 @@ def _write_overview_tab(wb: Workbook, rows: List[dict], profile: DataProfile, ru
             ws.cell(i, 2, count)
 
 
-def _write_changes_tab(wb: Workbook, rows: List[dict], last_run_date: str = None) -> None:
+def _write_changes_tab(wb: Workbook, rows: List[dict], issues: list, last_run_date: str = None) -> None:
     ws = wb.create_sheet("Changes This Week")
     cols = ["Candidate Name", "Email", "Job Title", "Status", "Change vs Last Run", "Days Waiting"]
     widths = [25, 30, 25, 22, 22, 12]
@@ -154,20 +158,29 @@ def _write_changes_tab(wb: Workbook, rows: List[dict], last_run_date: str = None
     else:
         _write_header(ws, cols, widths)
         data_start = 2
-    for i, row in enumerate([r for r in rows if r.get("wow_label") in ("new", "moved on")], data_start):
+    change_rows = [r for r in rows if r.get("wow_label") in ("new", "moved on")]
+    for i, row in enumerate(change_rows, data_start):
         ws.cell(i, 1, row.get("Candidate Name", ""))
         ws.cell(i, 2, row.get("Email", ""))
         ws.cell(i, 3, row.get("Job Title", ""))
         ws.cell(i, 4, row.get("Status", ""))
         ws.cell(i, 5, row.get("wow_label", ""))
         ws.cell(i, 6, row.get("days_stuck"))
+    resolved = [w for w in issues if isinstance(w, Warning) and w.field == "wow"]
+    for i, w in enumerate(resolved, data_start + len(change_rows)):
+        ws.cell(i, 1, w.name or "—")
+        ws.cell(i, 2, w.email or "—")
+        ws.cell(i, 3, "—")
+        ws.cell(i, 4, "—")
+        ws.cell(i, 5, "resolved / left export")
+        ws.cell(i, 6, None)
 
 
 def _write_import_summary_tab(wb: Workbook, issues: list, profile: DataProfile, run_date: str, rows: List[dict]) -> None:
-    ws = wb.create_sheet("Import Summary")
+    ws = wb.create_sheet("Data Quality Issues")
     ws.column_dimensions["A"].width = 22
 
-    issue_count = sum(1 for i in issues if not (isinstance(i, Warning) and i.field == "headers"))
+    issue_count = sum(1 for i in issues if not (isinstance(i, Warning) and i.field in ("headers", "wow")))
     for row_num, (label, value) in enumerate([
         ("Run date", run_date),
         ("Records processed", profile.rows_read),
@@ -177,7 +190,7 @@ def _write_import_summary_tab(wb: Workbook, issues: list, profile: DataProfile, 
         ws.cell(row_num, 1, label).font = _BOLD
         ws.cell(row_num, 2, value)
 
-    issue_rows = [i for i in issues if not (isinstance(i, Warning) and i.field == "headers")]
+    issue_rows = [i for i in issues if not (isinstance(i, Warning) and i.field in ("headers", "wow"))]
     if not issue_rows:
         ws.cell(6, 1, "No issues found.")
         return

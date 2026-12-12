@@ -27,6 +27,7 @@ def main() -> None:
     parser.add_argument("--managers", default="config/managers.csv")
     parser.add_argument("--history",  default="data/history.json")
     parser.add_argument("--out",      default="output", help="Output directory for .xlsx files")
+    parser.add_argument("--metrics",  action="store_true", help="Show performance metrics after run")
     args = parser.parse_args()
 
     all_issues = []
@@ -83,7 +84,10 @@ def main() -> None:
     os.makedirs(os.path.dirname(args.history) or ".", exist_ok=True)
     with open(args.history, "w") as fh:
         json.dump({
-            "stuck_keys": [{"key": k, "days_stuck": d} for k, d in sorted(new_stuck_keys.items())],
+            "stuck_keys": [
+                {"key": k, "days_stuck": v["days_stuck"], "name": v["name"], "email": v["email"]}
+                for k, v in sorted(new_stuck_keys.items())
+            ],
             "last_run": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }, fh, indent=2)
 
@@ -92,6 +96,15 @@ def main() -> None:
         f"Done. {rows_read} rows read -> {stuck_total} stuck candidates. "
         f"Output: {args.out}/"
     )
+
+    if args.metrics:
+        import runpy, pathlib
+        _argv, sys.argv = sys.argv, [sys.argv[0], args.csv_file]  # only the input file
+        try:
+            runpy.run_path(str(pathlib.Path(__file__).parent / "metrics.py"),
+                           run_name="__main__")
+        finally:
+            sys.argv = _argv
 
 
 if __name__ == "__main__":

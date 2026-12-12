@@ -1,221 +1,187 @@
-# Stuck candidates: offer, unassigned and dedupe rules
+# Product Understanding: Stuck Candidates Tool
 
 Dec 10, 2026 · @Riddhima
 
-## Goal and scope
+---
 
-The tool reads the customer's weekly applicant export and produces one list of stuck candidates for each hiring manager, ready to send. This page records the decisions behind it, in the order the tool applies them: definition, data profile, cleaning, week-over-week view, then output.
+## Problem statement
 
-The export is assumed to hold every open candidate, not only last week's applicants. A candidate stuck for three weeks would be missing from a list of new applicants and would never be flagged. If the customer's export turns out to be limited to recent applicants, the summary should say so, since the oldest stuck candidates would be invisible.
+Every Monday, the office manager at a 60-person home services company exports the week's applicants from their ATS (Discovered) into a spreadsheet. She then spends two hours manually going through every row, figuring out which candidates have been sitting in a status too long — who finished their assessment but nobody called, who was invited to interview but never booked a time, who has been in the same status for over a week. Once she figures it out, she emails each hiring manager their list.
 
-## Definition of "stuck"
+The problem is not that she lacks the data. The data is in the export. The problem is that nothing turns that raw data into a routed, actionable list automatically. So she does it by hand, every week, for two hours.
 
-A candidate is stuck when their application has stayed in one open status longer than that status's allowed number of days, so the next step is overdue and someone on the hiring side owns it. Days stuck = run date minus Status Date. The run date is today unless the user passes an export date.
+This tool replaces those two hours. It reads the export, decides which candidates are stuck and why, and produces a ready-to-send list for each hiring manager. The office manager runs one command. Done.
 
-### Label: is this candidate stuck, and why
+---
 
-Each open status has a day limit. The label is the status plus the days stuck, and it carries the reason and the suggested next action.
+## The happy path
 
-| Status | Stuck when | Why it is stuck | Suggested next action |
-| --- | --- | --- | --- |
-| New candidate | More than 7 days | Applied, nobody has reviewed them | Review the application and decide whether to send the assessment |
-| Send Assessment | More than 7 days | Assessment not completed | Send the assessment, or remind the candidate to finish it |
-| Assessment Completed | More than 3 days | Finished the assessment, nobody has called | Review the result and call the candidate to request an interview |
-| Interview Requested | More than 3 days | Invited to interview, never booked | Call or text the candidate to book a time |
-| Interview Scheduled | More than 7 days | Scheduled over a week ago, no outcome recorded (the export has no interview date, only when the status changed) | Record the outcome: make an offer or reject |
-| Offer Sent | More than 7 days | Offer is out, not accepted and not rejected | Follow up on the offer and record the answer |
-| Rejected | Never | Finished | None |
+A candidate moves through the pipeline like this:
 
-The 3-day and 7-day numbers are assumptions drawn from the customer's message ("more than a week in one status"). They live in a settings file, so the customer can change them without touching code. `Rejected` is the only final status in the export, because it has no "Accepted" or "Hired" status.
+```
+New candidate → Send Assessment → Assessment Completed
+  → Interview Requested → Interview Scheduled → Offer Sent → Hired
+```
 
-### Target: where each candidate goes
+At each stage, someone on the hiring side has a job to do. If they don't do it in time, the candidate gets stuck. The tool catches that.
 
-Each row, after deduplication, ends up in exactly one of these outcomes. Nothing is dropped.
+One gap worth noting: the export has no "Hired" or "Accepted" status. `Rejected` is the only terminal status. That means an accepted offer looks stuck forever in this data. That needs to be fixed with the customer before this tool is fully trustworthy.
 
-| Outcome | When | Where it appears |
-| --- | --- | --- |
-| Stuck | Open status, past its day limit, has a hiring manager | That manager's list |
-| Stuck, unassigned | Stuck but no hiring manager on record | "Unassigned" list for the office manager, with the note "assign a hiring manager" |
-| Stuck, age unknown | Open status but no usable Status Date, so days cannot be counted | "Needs a check" list for the office manager (and the manager's list if one is known), marked "days unknown" |
-| Not stuck | Open status, still within its day limit | Counted in the summary only |
-| Finished | Status is `Rejected` | Counted in the summary only |
-| Needs review | Unknown status, future date, or conflicting duplicate rows | "Needs a check" list with the reason |
-| Merged duplicate | Exact copy of another row | Counted in the summary, with the name |
+---
 
-A person who applied to several jobs shows up once per job, on the list of that job's hiring manager. Each application is judged separately.
+## What "stuck" means
 
-## Know the data (EDA)
+A candidate is stuck when their application has sat in the same open status longer than that status allows. Days stuck = today's date minus the Status Date on the row.
 
-Before any rule runs, the tool reads the file and prints a short profile, so the office manager sees what she has. The sample file gives this profile:
+Each status has a time limit. Cross it and you're stuck.
 
-| Check | Sample file result |
-| --- | --- |
-| Rows and columns | 47 rows, 7 columns (Candidate Name, Email, Job Title, Hiring Manager, Status, Status Date, Assessment Score) |
-| Rows per status | Interview Scheduled 10, Send Assessment 9, Assessment Completed 9, Offer Sent 6, New candidate 5, Interview Requested 4, Rejected 4 |
-| Rows per hiring manager | Dana Wu 20, Mike Torres 17, blank 10 (all Electrician jobs) |
-| Rows with no Status Date | 5 |
-| Exact duplicate rows | 1 (Hana Lee, HVAC Technician) |
-| Same person and job, different status | 2 (Tara Reyes, HVAC Technician; Rosa Lopez, Plumber) |
-| People with several jobs | Lena Lee has 3 jobs; Rosa Lopez, Eli Kim, Pia Lee and Ivan Santos have 2 each |
-| Date range in file | Nov 10 to Nov 30, 2026 |
+| Status | Limit | Why it matters | What to do |
+|---|---|---|---|
+| New candidate | 7 days | Applied and nobody has looked at them | Review and decide whether to send the assessment |
+| Send Assessment | 7 days | Assessment hasn't been completed | Send it, or nudge the candidate to finish |
+| Assessment Completed | 3 days | They finished — nobody called | Review the result and call to request an interview |
+| Interview Requested | 3 days | Invited but never booked | Call or text to get a time on the calendar |
+| Interview Scheduled | 7 days | Scheduled over a week ago, no outcome recorded | Record the result — offer or reject |
+| Offer Sent | 7 days | Offer is out, no answer either way | Follow up and record the response |
+| Rejected | Never | Finished | Nothing |
 
-This profile is the first thing in the summary workbook. The profile numbers are re-computed on every run, and the sample numbers above are an example.
+The 3-day and 7-day limits are assumptions based on the customer's message. They live in a settings file so the customer can change them without touching any code.
 
-## Cleaning the data, in the order the tool runs it
+Not every stuck candidate is straightforward, though. Sometimes the data is incomplete. So "stuck" actually has a few flavors:
 
-The tool never guesses silently and never crashes on a bad row. It works in four steps: check the file's structure, normalize values, merge duplicates, then report everything it found.
+| Flavor | What it means |
+|---|---|
+| **Stuck** | Over the limit, manager known — goes straight to that manager's list |
+| **Stuck, unassigned** | Over the limit but no hiring manager on record — goes to the office manager's Unassigned list |
+| **Stuck, age unknown** | Open status but no Status Date — can't compute days, flagged for a manual check |
+| **Needs review** | Unknown status, future date, or conflicting duplicate rows — something doesn't add up |
 
-### Step 1: Structure checks
+These aren't different definitions of stuck. They're the same definition applied to data that gets messier. Each flavor has a different owner because the right person to act on "this candidate is stuck" is different from the right person to act on "this row has no date."
 
-| Problem | Handling |
-| --- | --- |
-| Columns in a different order | Columns are found by header name, not position |
-| Extra column the tool has not seen | Ignored, with a note naming it |
-| Required column missing | Stop with a plain message naming the missing column |
-| Empty file | Stop with "The file has no applicants" and send nothing |
-| 10,000+ rows | Read row by row so memory stays small. Tested with a generated large file |
+---
 
-### Step 2: Normalization
+## Questions I would ask the customer
 
-Values are put into one consistent form before anything is compared.
+Before shipping this, I'd want answers to these:
 
-| Field | Rule |
-| --- | --- |
-| Dates | Accept ISO (2026-11-12), US (11/12/2026), written (Nov 12, 2026) and Excel date numbers. An unreadable date is treated as missing and reported |
-| Ambiguous date such as 03/04/2026 | Read as US month/day, with a warning naming the row |
-| Date in the future | Flagged as needs review, days stuck not computed |
-| Status | Matched ignoring case and extra spaces. An unknown status goes to needs review and is never counted as stuck or fine |
-| Email | Lowercased and trimmed. A blank email falls back to name for matching, with a warning |
-| Job title | Lowercased and trimmed, used in the matching key |
-| Assessment Score | Never used to decide stuck. A score that does not fit the status (for example on a `Send Assessment` row) is listed as a warning |
+1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting?** The next action is completely different depending on the answer.
+2. **How do you record an accepted offer?** There's no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever.
+3. **Can a candidate legitimately move backward in your system?** The export has two candidates (Tara Reyes, Rosa Lopez) with a newer date at an earlier stage. Is that a data error or a real re-application?
+4. **Who owns the Unassigned list — the office manager, or someone else?**
+5. **Is "today" the day the tool runs, or the date on the export file?** For Monday runs on a Friday export, those are different numbers.
+6. **Are 3 days and 7 days actually the right thresholds for each stage?** We assumed them. Worth a quick confirmation.
 
-#### Names: one rule for candidates and managers
+---
 
-Candidates and hiring managers go through the same normalization before any comparison. The tool makes a matching key by lowercasing, trimming spaces at both ends, collapsing repeated spaces into one, and removing punctuation such as periods and commas. Two values with the same key are the same person.
+## Input
 
-| Value | Key | Result |
-| --- | --- | --- |
-| Dana Wu | dana wu | Same manager |
-| dana  wu (extra space, lowercase) | dana wu | Same manager |
-| D. Wu | d wu | Different key, so flagged as similar, not merged |
+- A CSV export from Discovered (the customer's ATS)
+- Required columns: `Candidate Name`, `Email`, `Job Title`, `Hiring Manager`, `Status`, `Status Date`, `Assessment Score`
+- The export is assumed to contain **all open candidates**, not just last week's new applicants. If it's filtered to recent ones, the oldest stuck candidates are invisible and the tool can't catch them.
+- Columns can be in any order. Extra columns are ignored with a note. A missing required column stops the run with a plain message.
 
-The tool never merges names that differ after normalization, because that could join two real people. Instead it reports names that look alike (same last name and the same first initial) so a person can decide. The display name is the spelling used most often in the file.
+---
 
-For candidates, the key is the normalized email plus the normalized job title, as in Step 3 below. For managers, the key is the normalized name, and each key is looked up in the manager mapping file for an email address. A manager key with no mapping is reported in the data quality section.
+## Output
 
-### Step 3: Deduplication
+**For each hiring manager:** one Excel workbook, named `Dana Wu - stuck candidates - 2026-12-10.xlsx`, ready to attach to an email. Candidates grouped by why they're stuck, with the most urgent stages first (Offer Sent before New candidate). Within each group, longest-stuck candidate at the top.
 
-Two rows are the same application when they share the same email and the same job title, after lowercasing and trimming spaces. Name is used only when the email is blank. Duplicates are merged, never deleted without a report.
+Columns: Candidate, Email, Job, Status, Why stuck, Days stuck, Suggested next action, New or Still stuck.
 
-| Situation | Rule |
-| --- | --- |
-| Exact duplicate (every field identical) | Keep one row and report "1 exact duplicate merged" |
-| Same email and job, different status or date | Keep the row with the latest Status Date, because it is the most recent event. Report it as a conflict with both rows shown |
-| One row has a date, the other is blank | Keep the row with the date |
-| Same date, or both blank | Keep the row furthest along the pipeline: New candidate, Send Assessment, Assessment Completed, Interview Requested, Interview Scheduled, Offer Sent. `Rejected` beats everything |
-| Hiring manager differs | Use the non-blank one. If both are filled and differ, keep the latest row's manager and flag it |
-| Score differs | Use the non-blank one. If both are filled and differ, keep the latest row's score and flag it |
-| Same email, different job | Not a duplicate. Both applications stay |
+**For the office manager:** one summary workbook with a tab for each manager, plus Unassigned, Needs a check, Week-over-week, and Data quality tabs.
 
-Latest date wins, not furthest stage, because a candidate can legitimately move backward (a re-application, a status reset). One sample case shows why the flag matters: Tara Reyes has `Offer Sent` on Nov 24 and `New candidate` on Nov 30. A newer, earlier-stage row is a backward move, so the tool keeps the Nov 30 row and marks it "history looks odd, please confirm".
+The Data quality tab shows every problem the tool found — blank fields, unreadable dates, duplicate rows, conflicting records — with the row number and candidate name for each. Nothing is fixed silently.
 
-A second sample case follows the same pattern: Rosa Lopez, Plumber, has `Interview Scheduled` on Nov 17 and `New candidate` on Nov 28. Both cases are kept as the latest row and flagged for confirmation.
+Every run also prints a row reconciliation: stuck + unassigned + age unknown + not stuck + finished + needs review + merged duplicates = total rows read. If the numbers don't add up, the tool stops and says so.
 
-### Step 4: Data quality report
+---
 
-After cleaning, the tool lists every problem it found. Nothing is fixed silently, and no row is dropped.
+## Pipeline — what happens at each step
 
-| Problem | Seen in sample file | Handling |
-| --- | --- | --- |
-| No hiring manager | 10 rows, all Electrician jobs | Goes to the Unassigned list |
-| No Status Date | 5 rows | Days stuck cannot be counted. Listed as "days unknown" |
-| Exact duplicate merged | Hana Lee, HVAC Technician | Reported with the row removed |
-| Conflicting duplicates | Tara Reyes (HVAC Technician) and Rosa Lopez (Plumber) | Resolved by the Step 3 rules and shown with both rows |
-| Manager with no email in the mapping file | Sample addresses cover Dana Wu and Mike Torres | Flagged, and the list goes to the office manager |
-| Names that look alike | Not in sample | Listed for a person to decide, never merged |
-| Same person, several jobs | Lena Lee (3 jobs); Rosa Lopez, Eli Kim, Pia Lee, Ivan Santos (2 jobs each) | Kept as separate applications, noted in the profile |
+```
+read_csv → validate → normalize → deduplicate → classify → compare → write_outputs
+```
 
-Every run starts with a summary that accounts for every row, so the office manager can see that nothing went missing.
+**read_csv** — Reads the file in chunks so a 10,000-row export doesn't blow up memory. Finds columns by header name, not by position, so a reordered export still works.
 
-1. **Row reconciliation.** Rows read = stuck + stuck unassigned + days unknown + not stuck + finished + needs review + merged duplicates. If the numbers do not add up, the tool stops and says so instead of sending lists.
-2. **Header check.** Required columns (Candidate Name, Email, Job Title, Hiring Manager, Status, Status Date) are found by name. Missing ones stop the run. Unfamiliar ones are listed as ignored.
-3. **Per-row checks.** Blank fields, unreadable dates, future dates, unknown statuses, invalid emails and score mismatches each add a line to a "Data quality" section with the row number and candidate.
-4. **Duplicate report.** Each merge and each conflict is listed with the rows involved and which one was kept.
-5. **Per-manager check.** Each manager's list shows how many candidates are stuck and how many rows belonged to that manager in total.
+**validate** — Checks that all required columns are present. Stops on an empty file. Notes any extra columns it's never seen.
 
-The test evidence for the exercise uses these runs: the sample file, a messy file with mixed date formats and reordered columns, an empty file, a file with an unseen extra column, and a generated file of 10,000+ rows.
+**normalize** — Puts everything into a consistent form before any comparison runs:
+- Dates: accepts ISO (`2026-11-12`), US (`11/12/2026`), written (`Nov 12 2026`), and Excel serial numbers. Unreadable date → flagged as missing.
+- Status: lowercased and trimmed. Unknown status → needs review, never counted as stuck.
+- Email: lowercased and trimmed. Blank email → falls back to name for matching, with a warning.
+- Names (candidates and managers): lowercased, extra spaces collapsed, punctuation stripped. `Dana Wu` and `dana  wu` become the same key. `D. Wu` does not — it's flagged as similar but never merged automatically.
 
-## Week-over-week view
+**deduplicate** — Two rows are the same application if they share the same email and job title (after normalizing). Rules:
+- Exact copy → keep one, report it
+- Same application, different status or date → keep the row with the latest Status Date
+- Backward move (newer date, earlier stage) → keep latest, flag as "history looks odd, please confirm"
+- Same email, different job → not a duplicate, both rows stay
 
-Each run saves a small history file listing the candidates who were stuck, with their matching key and run date. The next run compares against it:
+**classify** — Each row gets one outcome: Stuck / Stuck unassigned / Age unknown / Not stuck / Finished / Needs review / Merged duplicate. Every row lands somewhere. Nothing is dropped.
 
-| Label | Meaning |
-| --- | --- |
-| New this week | Stuck now, was not stuck in the last run |
-| Still stuck | Stuck now and stuck in the last run, with the days stuck carried over |
-| Moved on | Stuck last run, no longer stuck (status changed or finished) |
-| Dropped from export | Stuck last run, missing from this file. Flagged, not assumed resolved |
+**compare** — Loads the history file from the last run and labels each stuck candidate:
+- **New this week** — stuck now, wasn't stuck last run
+- **Still stuck** — stuck in both runs, days carried over
+- **Moved on** — stuck last run, resolved now
+- **Dropped from export** — was stuck last run, missing from this file entirely (flagged, not assumed resolved)
 
-On the first run there is no history, so every row is labelled "first run" instead. The history file is the only thing kept between runs, and it holds no more than what the output already shows.
+First run has no history, so every candidate is labelled "first run."
 
-## Output format
+**write_outputs** — Builds the per-manager workbooks and the summary workbook. Runs the row reconciliation check before writing. If the numbers don't balance, it stops.
 
-The output is Excel files, because the office manager already works in spreadsheets and each manager can open one without installing anything.
+---
 
-- **One workbook per hiring manager**, ready to attach to an email. Named with the manager and the run date, for example `Dana Wu - stuck candidates - 2026-12-10.xlsx`.
-- **One summary workbook for the office manager** with tabs for each manager, Unassigned, Needs a check, Week over week, and Data quality.
+## Assumptions
 
-Each manager's list reads as follows:
+| What | Assumed |
+|---|---|
+| Export scope | All open candidates, not just recent applicants |
+| Terminal status | Only `Rejected` — no Accepted or Hired |
+| Day limits | 7d for New candidate, Send Assessment, Interview Scheduled, Offer Sent — 3d for Assessment Completed, Interview Requested |
+| Run date | Today, unless the user passes an explicit export date |
+| Dedup key | Normalized email + job title (falls back to name if email is blank) |
+| Conflict resolution | Latest Status Date wins |
+| Ambiguous dates | Read as US month/day, with a warning |
+| Manager emails | Not in the export — a `managers.csv` file maps names to addresses |
+| Run schedule | Customer runs weekly and consistently — a skipped week makes returning candidates look "new this week" |
 
-- Grouped by why the candidate is stuck. Groups run closest to a hire first: Offer Sent, Assessment Completed, Interview Requested, Interview Scheduled, Send Assessment, New candidate.
-- Within each group, the longest-stuck candidate comes first.
-- Columns: Candidate, Candidate email, Job, Status, Why stuck, Days stuck, Suggested next action, and New or Still stuck.
-
-Manager email addresses are not in the export. A small mapping file (manager name, email) is used for the file names and cover line. For now it holds sample addresses such as `dana.wu@example.com`, and a manager with no mapping is flagged and their file goes to the office manager.
-
-## Questions for the customer
-
-- [ ] Does `Send Assessment` mean "we still need to send it" or "sent, waiting on the candidate"? The next action depends on it.
-- [ ] How many days is too long for `Assessment Completed` and `Interview Requested`? We assumed 3.
-- [ ] How do you record an accepted offer? The export has no "Accepted" or "Hired" status.
-- [ ] Can a candidate legitimately move backward in your system, as in the Tara Reyes rows?
-- [ ] Who should receive the Unassigned list: the office manager, or an owner?
-- [ ] Is "today" the day the tool runs, or the day of the export?
-
-Reuse across customers: the stage order, day limits, next-action wording and column names are settings, not code. A new customer changes the settings file.
+---
 
 ## What to build next
 
-### For this customer
+The tool still requires two manual steps: the office manager exports the CSV herself, and she sends the emails herself. Those are the next two things to remove.
 
-The tool still requires the office manager to (a) export the CSV manually and (b) email the files herself. Those two manual steps are where the remaining two hours go. The next build removes them.
+**Step 1 — Auto-send.** Add an email send at the end of the pipeline. The manager mapping file already has the addresses. Add a sender credential to config and each workbook goes out automatically after the run. The office manager's job becomes: run one command on Monday morning.
 
-**Step 1 — Scheduled auto-send.** Add an SMTP or SendGrid call at the end of the pipeline so each manager's workbook is emailed automatically after the run. The manager mapping already holds the email addresses; it just needs a sender credential in config. The office manager's job becomes: run one command on Monday morning, done.
+**Step 2 — Remove the export step.** Discovered likely has an API or webhook. Connect to it so the tool pulls its own data on a schedule and the manual export disappears. If there's no API, a watched folder works as an interim: drop the file in, the tool picks it up.
 
-**Step 2 — Remove the export step.** Discovered likely has an API or a webhook. Subscribe to it so the tool pulls its own data on a schedule (a cron job or cloud scheduler), and the Monday manual export disappears entirely. If Discovered does not expose an API, a watched shared folder works as an interim: the manager drops the file in, the tool picks it up and runs.
+**Step 3 — Track accepted offers.** Right now, an accepted offer looks stuck forever because there's no "Hired" status. The customer needs either a new status in Discovered or a manual column in the export. This is the highest-value conversation to have with them next.
 
-**Step 3 — Track the offer pipeline.** The export has no "Accepted" or "Hired" status, so accepted offers are invisible. The customer needs either a new status in Discovered or a manual column. Without it, an accepted offer looks stuck forever. Raising this with Discovered is the highest-value next conversation.
+---
 
-### How it scales to 200 customers
+## What reuses across 200 customers
 
-The pipeline is already built in layers, and every customer-specific value lives in config, not in code.
+The pipeline itself — validate, normalize, deduplicate, classify, compare, write — has no assumptions baked in about which ATS the data came from. Every customer-specific value lives in config, not in code. That means:
 
-**What reuses unchanged:**
-- The full pipeline (validate → normalize → deduplicate → classify → compare → write). It is stateless per run and has no assumptions about which ATS the data came from.
+**Reuses unchanged:**
+- The full pipeline. It's stateless per run and ATS-agnostic.
 - The `settings.yaml` schema — every ATS has stages and day limits. A new customer fills in the same schema with their own stage names and thresholds.
 - The `managers.csv` pattern — name-to-email mapping is universal.
-- The row-accounting invariant — the guarantee that every row is accounted for is a trust primitive every customer needs. It travels with the pipeline.
-- The EDA profiler — showing the customer what is in their file before acting on it is table stakes for any data workflow.
+- The row-accounting invariant — every row must be accounted for. Every customer needs this trust guarantee.
+- The EDA profiler — showing the customer what's in their file before acting on it is table stakes for any data workflow.
 
-**What needs adaptation per customer:**
-- **The reader.** Each ATS exports different column names and date formats. This is the only layer that changes per integration; a small adapter maps the ATS's column names onto the pipeline's internal field names.
-- **The history store.** The flat `history.json` works on one machine. At 200 customers run from a central service, history moves to a database table (one row per candidate key per run, tenant-scoped).
-- **The writer.** Some customers will want Slack notifications instead of Excel, or results posted back into the ATS. The writer becomes a pluggable adapter behind a small interface.
+**Needs adaptation per customer:**
+- **The reader.** Each ATS exports different column names and date formats. A small adapter per ATS maps their column names onto the pipeline's internal field names. That's the only layer that changes.
+- **The history store.** A flat `history.json` file works on one machine. At 200 customers run from a central service, history moves to a database table (one row per candidate key per run, tenant-scoped).
+- **The writer.** Some customers will want Slack notifications instead of Excel, or results posted back into the ATS. The writer becomes a pluggable adapter.
 
-**The resulting platform shape:**
+**The shape at scale:**
 
-One central service receives a file or a webhook event per customer, looks up that customer's config folder (settings + managers + reader adapter), runs the same pipeline, and dispatches output through that customer's writer adapter. Adding customer 201 is: create a config folder, write a one-page reader adapter for their ATS, and register them. No pipeline code changes.
+One central service receives a file or webhook event per customer, looks up that customer's config folder, runs the same pipeline, and dispatches output through that customer's writer. Adding customer 201 means: create a config folder, write a one-page reader adapter for their ATS, register them. No pipeline code changes.
 
-**Where the limits are:**
+**Known gaps before calling this a platform:**
+- The dedup key breaks if a customer's ATS doesn't export email addresses. That needs a fallback key and a warning.
+- The week-over-week comparison assumes consistent scheduling. A customer who skips a week sees everyone labelled "new this week." A database history with per-day snapshots would fix that, at the cost of a heavier dependency.
 
-The deduplication key (email + job title) breaks if a customer's ATS does not export email addresses — some older systems only have candidate names. That would need a fallback key and a warning, not a code rewrite, but it is a known gap. The week-over-week comparison assumes the customer runs the tool on a consistent schedule; a customer who skips a week will see every candidate labelled "new this week" rather than "still stuck for three weeks." A database history with per-day snapshots would fix that, at the cost of a heavier dependency. At 200 customers both issues are likely to surface; they are the first things to harden before calling the pipeline a platform.
+Both gaps are likely to surface at 200 customers. They're the first things to harden before this becomes a real multi-tenant platform.

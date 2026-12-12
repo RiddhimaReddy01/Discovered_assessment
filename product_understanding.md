@@ -64,22 +64,21 @@ These aren't different definitions of stuck. They're the same definition applied
 
 Before shipping this, I'd want answers to these:
 
-1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting?** The next action is completely different depending on the answer.
-2. **How do you record an accepted offer?** There's no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever.
-3. **Can a candidate legitimately move backward in your system?** The export has two candidates (Tara Reyes, Rosa Lopez) with a newer date at an earlier stage. Is that a data error or a real re-application?
-4. **Who owns the Unassigned list — the office manager, or someone else?**
-5. **Is "today" the day the tool runs, or the date on the export file?** For Monday runs on a Friday export, those are different numbers.
-6. **Are 3 days and 7 days actually the right thresholds for each stage?** We assumed them. Worth a quick confirmation.
+1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting?** The next action is completely different. *(Assumed: not sent yet — see assumptions.)*
 
-And a few more I'd want to understand before calling this production-ready:
+2. **How do you record an accepted offer?** There's no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever at Offer Sent.
 
-7. **Who actually sends the assessment link — does Discovered do it automatically, or does someone on the team send it manually?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Those are different problems with different owners.
+3. **Can a candidate legitimately move backward in your system?** The export has two candidates (Tara Reyes, Rosa Lopez) with a newer date at an earlier stage. Data error or real re-application? The tool flags these but doesn't drop them.
 
-8. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or just pick up the phone? Understanding the next step shows where the friction is after the tool does its job.
+4. **What is the export scope — all open candidates, or just last week's new ones?** If filtered to recent applicants, the oldest stuck candidates are invisible to the tool entirely.
 
-9. **Is there anything happening with a candidate that doesn't show up in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not. That erodes trust fast.
+5. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, the team is slow. Different problem, different owner.
 
-10. **How often does a manager handle something but forget to update Discovered?** If that's common, the stuck list will always have false positives. Good to know upfront so we can set expectations — or build a way for managers to mark something resolved without logging into the ATS.
+6. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or just call? Understanding what happens next shows where the friction lives after the tool does its job.
+
+7. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool flags candidates as stuck when they're not. That erodes trust fast.
+
+8. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set expectations — or build a way for managers to mark something resolved without logging into the ATS.
 
 ---
 

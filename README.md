@@ -125,29 +125,21 @@ read_csv → validate → normalize → profile → deduplicate → classify →
 
 ### Questions for the customer
 
-1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting on the candidate?** The next action is completely different — "send it" vs "nudge them to finish."
+1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting on the candidate?** The next action is completely different — "send it" vs "nudge them to finish." *(Assumed: not sent yet — in assumptions.)*
 
-2. **How many days is too long for Assessment Completed and Interview Requested?** We assumed 3 days. These are the highest-friction stages — worth confirming.
+2. **How do you record an accepted offer?** There is no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever at "Offer Sent." This is the most important gap.
 
-3. **How do you record an accepted offer?** There is no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever at "Offer Sent." This is the most important gap.
+3. **Can a candidate legitimately move backward in your pipeline?** The sample data has two candidates who appear to have done this. Is that a data error or a real re-application? The tool flags these but does not drop them.
 
-4. **Can a candidate legitimately move backward in your pipeline — for example, from Interview Scheduled back to Interview Requested?** The sample data has two candidates who appear to have done this. Is that a data error or a real re-application? The tool flags these but does not drop them.
+4. **What is the export scope — all open candidates ever, or just last week's new ones?** If filtered to recent applicants, the oldest stuck candidates are invisible. The tool assumes all open candidates are in the file.
 
-5. **What is the export scope — all open candidates ever, or just last week's new ones?** If filtered to recent applicants, the oldest stuck candidates are invisible. The tool assumes all open candidates are in the file.
+5. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Different problem, different owner.
 
-6. **Who owns the Unassigned list — the office manager, or someone else?** Currently it goes to the No Hiring Manager tab.
+6. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or call directly? Understanding what happens next shows where the friction is — and what to build next.
 
-7. **Is "today" the day the tool runs, or the date on the export file?** For a Monday run on a Friday export, those are different numbers. Currently uses today's date; `settings.yaml` has a `run_date` override.
+7. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not.
 
-8. **What output format is preferred?** We chose a single Excel summary workbook because the office manager already works in Excel and can attach each tab as an email. One file per manager is a small config change if preferred.
-
-9. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Different problem, different owner.
-
-10. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or call directly? Understanding what happens next shows where the friction is after the tool does its job — and what to build next.
-
-11. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not. That erodes trust fast.
-
-12. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations — or build a lightweight way for managers to mark something resolved without logging into the ATS.
+8. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations.
 
 ---
 

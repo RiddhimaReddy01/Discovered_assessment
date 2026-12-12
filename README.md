@@ -1,29 +1,27 @@
 # Stuck Candidates Tool
 
-**Problem:** Every Monday, the office manager at a 60-person home services company exports the week's applicants from their ATS (Discovered) into a spreadsheet, then spends two hours figuring out which candidates are stuck — who finished their assessment but nobody called, who was invited to interview but never booked, who has been sitting in a status too long. Then she emails each hiring manager their list.
+Every Monday, the office manager at a 60-person home services company exports the week's applicants and spends two hours figuring out who's stuck — who finished their assessment but nobody called, who was invited to interview but never booked. Then she emails each hiring manager their list.
 
-**This tool replaces those two hours with one command.**
+This tool does that in one command.
 
 ---
 
-## Problem framing
+## How it works
 
-### Happy path
-
-A candidate moves through the funnel in one direction:
+Candidates move through the pipeline in one direction:
 
 ```
 New Candidate → Send Assessment → Assessment Completed
   → Interview Requested → Interview Scheduled → Offer Sent → Offer Accepted (Hired)
 ```
 
-**Assumed end state: Offer Accepted / Hired.** The export has no "Hired" or "Accepted" status — `Rejected` is the only terminal status recorded. That means an accepted offer currently looks stuck forever at "Offer Sent." This is the most important gap to close with the customer before the tool is fully trustworthy.
+One gap: the export has no "Hired" or "Accepted" status — `Rejected` is the only terminal status. So an accepted offer looks permanently stuck at "Offer Sent." That's the most important thing to fix with the customer before trusting the output fully.
 
 ---
 
-### Target variable: "Stuck"
+### What "stuck" means
 
-A candidate is **stuck** when their application has sat in the same open status longer than that status allows.
+A candidate is stuck when their application has sat in the same status longer than that status allows.
 
 `days_stuck = run_date − status_date`
 
@@ -71,28 +69,15 @@ Thresholds live in `config/settings.yaml` — customer can change them without t
 
 One file: `output/summary.xlsx`
 
-**Tab: Overview**
-Label/value pairs: Run date, Last run date, Records processed, Stuck candidates, Data issues — then a mini-table of Hiring Manager | Stuck Candidates.
-Why: one-glance status before opening any manager's tab.
+**Tab: Overview** — run date, records processed, stuck count, data issues, and a manager breakdown at a glance.
 
-**Tab: [Manager Name]** (one per manager)
-Columns: `Candidate Name` · `Email` · `Job Title` · `Status` · `Days Waiting` · `Why Flagged` · `Next Action`
-Sorted closest-to-hire first (Offer Sent before New Candidate) so the most urgent rows are at the top.
-Why: ready to copy-paste into an email or attach directly.
+**Tab: [Manager Name]** — one tab per manager, sorted closest-to-hire first (Offer Sent before New Candidate). Ready to attach to an email.
 
-**Tab: No Hiring Manager**
-Same columns as manager tabs. Contains stuck candidates with no manager recorded and candidates whose status date is unreadable.
-Why: someone has to own the unassigned list — this surfaces them for the office manager.
+**Tab: No Hiring Manager** — stuck candidates with no manager on record, plus any rows where the status date is unreadable. Someone has to own these.
 
-**Tab: Changes This Week**
-Columns: `Candidate Name` · `Email` · `Job Title` · `Status` · `Change vs Last Run` · `Days Waiting`
-Values for Change: `new`, `still stuck`, `moved on`, `first run`.
-Why: week-over-week signal — what changed, not just the full stuck list.
+**Tab: Changes This Week** — labels each stuck candidate `new`, `still stuck`, `moved on`, or `first run` compared to last week. Useful for spotting who keeps getting ignored.
 
-**Tab: Data Quality Issues**
-Columns: `Candidate` · `Email` · `Job Title` · `Issue Type` · `Problem` · `What to do`
-Contains: unreadable dates, merged duplicates, unknown statuses, candidates dropped from the export.
-Why: nothing is silently fixed. Every cleaning decision is visible and actionable.
+**Tab: Data Quality Issues** — every problem the tool found: unreadable dates, merged duplicates, unknown statuses, candidates missing from this week's export. Nothing is silently fixed.
 
 ---
 
@@ -160,61 +145,20 @@ read_csv → validate → normalize → profile → deduplicate → classify →
 
 ## How to run
 
-### Install (once)
+### Quick reference (after install)
 
-Install Python 3.10 or newer. From the repository root, run these commands in PowerShell:
+1. **Put your export file anywhere** — e.g. `stuck_candidates/data/this-week.csv` or `C:\Downloads\export.xlsx`
+2. **Run:**
+   ```powershell
+   python stuck_candidates.py "data/this-week.csv"
+   ```
+3. **Open the output:** `stuck_candidates/output/summary.xlsx`
 
-```powershell
-cd stuck_candidates
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
+That's the full weekly workflow. The sections below cover first-time setup and options.
 
-On macOS or Linux, use `python3` to create the environment and `./.venv/bin/python` for the install and run commands.
+### Change day limits
 
-### Run the sample
-
-```powershell
-.\.venv\Scripts\python.exe -X utf8 stuck_candidates.py tests/fixtures/sample_clean.csv --out output/sample --history data/sample-history.json
-```
-
-Open `stuck_candidates/output/sample/summary.xlsx`. The sample uses its own history file so it does not affect your weekly comparison.
-
-### Run a weekly export
-
-From the `stuck_candidates` directory, run the following command with the path to your export:
-
-```powershell
-.\.venv\Scripts\python.exe -X utf8 stuck_candidates.py "C:\path\to\weekly-export.csv"
-```
-
-The tool accepts UTF-8 CSV files and `.xlsx` files. The first row must contain the required headers in any order.
-
-### All options
-
-| Option | Default | Purpose |
-|---|---|---|
-| `--config` | `config/settings.yaml` | Stage day limits, terminal statuses, and the date used to calculate candidate age. Set `run_date: auto` to use the current date or enter `YYYY-MM-DD` for a historical calculation. A candidate is stuck once their age exceeds the stage limit. |
-| `--managers` | `config/managers.csv` | Manager directory with `normalized_name`, `display_name`, and `email` columns. |
-| `--history` | `data/history.json` | Snapshot for comparison with the previous run. Reuse the same path each week to compare against the previous run, or use a fresh path to start a new history. |
-| `--out` | `output` | Directory for `summary.xlsx`. Close the workbook in Excel before running again — the CLI overwrites it. |
-| `--metrics` | off | Print rows/sec, peak memory, and elapsed time after the run. |
-
-### What the terminal prints
-
-```
-Done. 47 rows read -> 12 stuck candidates. Output: output/
-```
-
-If the row accounting check fails (numbers do not balance), the tool prints an error and writes nothing rather than producing partial output.
-
-### Open the output
-
-Open `output/summary.xlsx`. Start with the **Overview** tab for the summary. Each hiring manager has their own tab — ready to attach to an email. The **Data Quality Issues** tab lists every problem found in the input file, with the candidate name and what to do about it.
-
-### Customise thresholds
-
-Edit `config/settings.yaml`:
+Edit `config/settings.yaml` — no code change needed:
 
 ```yaml
 run_date: auto          # or YYYY-MM-DD to override
@@ -231,7 +175,71 @@ terminal_statuses:
   - Rejected
 ```
 
-Add or change a stage name, change a day limit, add a new terminal status — no code change needed.
+---
+
+### 1. Install (once)
+
+Requires Python 3.10+. Run these from the repo root:
+
+```powershell
+cd stuck_candidates
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+On macOS / Linux replace the activate line with `source .venv/bin/activate`.
+
+### 2. Try it with the sample data
+
+```powershell
+python stuck_candidates.py tests/fixtures/sample_clean.csv --out output/sample --history data/sample-history.json
+```
+
+Open `output/sample/summary.xlsx`. This uses a separate history file so it won't affect your weekly comparison.
+
+### 3. Run your weekly export
+
+```powershell
+python stuck_candidates.py "C:\path\to\weekly-export.csv"
+```
+
+That's it. Output goes to `output/summary.xlsx`. Open it and start with the **Overview** tab.
+
+> Each hiring manager has their own tab, ready to attach to an email. The **Data Quality Issues** tab lists every problem found, with candidate name and what to do.
+
+> If you get a garbled characters error on Windows, run `python -X utf8 stuck_candidates.py ...` instead.
+
+---
+
+### Options (all optional)
+
+| Option | Default | What it does |
+|---|---|---|
+| `--out` | `output` | Folder for `summary.xlsx`. Close the file in Excel before re-running — it gets overwritten. |
+| `--history` | `data/history.json` | Tracks last week's run for the Changes This Week tab. Reuse the same path each week. |
+| `--config` | `config/settings.yaml` | Stage day limits and terminal statuses. |
+| `--managers` | `config/managers.csv` | Maps manager names to email addresses. |
+| `--metrics` | off | Print rows/sec, peak memory, and elapsed time. |
+
+### Change day limits
+
+Edit `config/settings.yaml` — no code change needed:
+
+```yaml
+run_date: auto          # or YYYY-MM-DD to override
+
+day_limits:
+  New candidate: 7
+  Send Assessment: 7
+  Assessment Completed: 3
+  Interview Requested: 3
+  Interview Scheduled: 7
+  Offer Sent: 7
+
+terminal_statuses:
+  - Rejected
+```
 
 ### Add or update manager emails
 
@@ -243,7 +251,28 @@ dana wu,Dana Wu,dana.wu@example.com
 mike torres,Mike Torres,mike.torres@example.com
 ```
 
-`normalized_name` must match the hiring manager name from the export, lowercased and with punctuation removed. If a manager is not in this file, their tab is still created using the name from the export — only the email column will be blank.
+`normalized_name` must match the hiring manager name from the export, lowercased with punctuation removed. If a manager is missing here, their tab is still created — only the email column will be blank.
+
+---
+
+## What to build next
+
+If this were a real customer, here's what I'd do in order — full detail in [whats_next.md](whats_next.md).
+
+**Step 0 — Fix the data gap (no code, highest value).**
+Get the customer to add a "Hired" / "Offer Accepted" status in Discovered. Until then, every accepted offer looks permanently stuck. This is a 30-minute conversation, zero code, and it makes the output trustworthy overnight.
+
+**Step 1 — Let the office manager manage her own manager list.**
+Right now `managers.csv` is a file someone has to edit manually. A simple admin command (`--add-manager`) or a one-page web form would mean she never has to touch the terminal for this.
+
+**Step 2 — Remove the export step.**
+Discovered likely has a webhook or REST API. Wire the tool to pull from it on a schedule. If there's no API yet, a watched folder is a good interim — she drops the file, the tool runs automatically.
+
+**Step 3 — Remove the email step.**
+`managers.csv` already has every email address. Add SMTP config to `settings.yaml` and each manager gets their list automatically after the run. Same dispatch layer can post to Slack or write back into Discovered.
+
+**Step 4 — Better week-over-week tracking.**
+Right now `history.json` only stores the last run, so a skipped week makes everyone show as "new this week." Replacing it with a small SQLite database (ships with Python, no new install) stores the full history and surfaces candidates who have been stuck for weeks despite appearing on the list every Monday.
 
 ---
 

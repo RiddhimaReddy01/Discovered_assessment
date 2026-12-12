@@ -23,7 +23,7 @@ New candidate → Send Assessment → Assessment Completed
   → Interview Requested → Interview Scheduled → Offer Sent → Hired
 ```
 
-At each stage, someone on the hiring side has a job to do. If they don't do it in time, the candidate gets stuck. The tool catches that.
+These stages came directly from the customer's message. Each one represents a handoff where the hiring side has to act — and if they don't, the candidate stalls. The tool's job is to catch every stall and route it to the right person.
 
 One gap worth noting: the export has no "Hired" or "Accepted" status. `Rejected` is the only terminal status. That means an accepted offer looks stuck forever in this data. That needs to be fixed with the customer before this tool is fully trustworthy.
 
@@ -75,24 +75,26 @@ Before shipping this, I'd want answers to these:
 
 ## Input
 
-- A CSV export from Discovered (the customer's ATS)
-- Required columns: `Candidate Name`, `Email`, `Job Title`, `Hiring Manager`, `Status`, `Status Date`, `Assessment Score`
+- A CSV or Excel export from Discovered. Both formats are accepted because the sample file provided was `.xlsx` — ATS exports often come as Excel, and requiring the office manager to convert it before running adds a step she shouldn't have to do.
+- Required columns: `Candidate Name`, `Email`, `Job Title`, `Hiring Manager`, `Status`, `Status Date`, `Assessment Score`. These are the minimum needed to decide if a candidate is stuck, who owns them, and how to contact them.
 - The export is assumed to contain **all open candidates**, not just last week's new applicants. If it's filtered to recent ones, the oldest stuck candidates are invisible and the tool can't catch them.
-- Columns can be in any order. Extra columns are ignored with a note. A missing required column stops the run with a plain message.
+- Columns can be in any order. Extra columns are ignored with a note. A missing required column stops the run with a plain message — better to fail loudly upfront than produce output the office manager can't trust.
 
 ---
 
 ## Output
 
-**For each hiring manager:** one Excel workbook, named `Dana Wu - stuck candidates - 2026-12-10.xlsx`, ready to attach to an email. Candidates grouped by why they're stuck, with the most urgent stages first (Offer Sent before New candidate). Within each group, longest-stuck candidate at the top.
+**Format: Excel.** The office manager already works in Excel and the customer's sample file was an xlsx. An Excel output means she can open it, review it, and attach each tab to an email without touching any other tool.
+
+**For each hiring manager:** one tab per manager in the summary workbook, sorted closest-to-hire first (Offer Sent before New candidate) so the most urgent rows are at the top — not buried. Within each group, longest-stuck candidate first.
 
 Columns: Candidate, Email, Job, Status, Why stuck, Days stuck, Suggested next action, New or Still stuck.
 
-**For the office manager:** one summary workbook with a tab for each manager, plus Unassigned, Needs a check, Week-over-week, and Data quality tabs.
+**For the office manager:** a summary workbook with a tab for each manager, plus Unassigned, Needs a check, Week-over-week, and Data quality tabs. One file covers everything she needs to review and dispatch.
 
-The Data quality tab shows every problem the tool found — blank fields, unreadable dates, duplicate rows, conflicting records — with the row number and candidate name for each. Nothing is fixed silently.
+The Data quality tab shows every problem the tool found — blank fields, unreadable dates, duplicate rows, conflicting records — with the row number and candidate name for each. Nothing is fixed silently, because a silent fix is a hidden assumption.
 
-Every run also prints a row reconciliation: stuck + unassigned + age unknown + not stuck + finished + needs review + merged duplicates = total rows read. If the numbers don't add up, the tool stops and says so.
+Every run also prints a row reconciliation: stuck + unassigned + age unknown + not stuck + finished + needs review + merged duplicates = total rows read. If the numbers don't add up, the tool stops and says so. This is the trust guarantee — the office manager can verify the tool saw every row.
 
 ---
 
@@ -102,49 +104,49 @@ Every run also prints a row reconciliation: stuck + unassigned + age unknown + n
 read_csv → validate → normalize → deduplicate → classify → compare → write_outputs
 ```
 
-**read_csv** — Reads the file in chunks so a 10,000-row export doesn't blow up memory. Finds columns by header name, not by position, so a reordered export still works.
+**read_csv** — Reads the file in chunks so a 10,000-row export doesn't blow up memory. Finds columns by header name, not by position — because ATS exports get reordered, and a tool that breaks on column order isn't robust.
 
-**validate** — Checks that all required columns are present. Stops on an empty file. Notes any extra columns it's never seen.
+**validate** — Checks required columns up front and stops immediately if one is missing or the file is empty. This is a deliberate fail-fast: a cryptic crash halfway through is harder to fix than a plain error at the start.
 
-**normalize** — Puts everything into a consistent form before any comparison runs:
-- Dates: accepts ISO (`2026-11-12`), US (`11/12/2026`), written (`Nov 12 2026`), and Excel serial numbers. Unreadable date → flagged as missing.
+**normalize** — Puts everything into a consistent form before any comparison runs. Without this step, `Dana Wu` and `dana  wu` are different people, `11/12/2026` and `2026-11-12` are different dates, and deduplication and classification both produce wrong answers.
+- Dates: accepts ISO, US, written, and Excel serial formats. Unreadable date → flagged as missing rather than guessed.
 - Status: lowercased and trimmed. Unknown status → needs review, never counted as stuck.
 - Email: lowercased and trimmed. Blank email → falls back to name for matching, with a warning.
-- Names (candidates and managers): lowercased, extra spaces collapsed, punctuation stripped. `Dana Wu` and `dana  wu` become the same key. `D. Wu` does not — it's flagged as similar but never merged automatically.
+- Names: lowercased, extra spaces collapsed, punctuation stripped. `D. Wu` is not auto-merged — abbreviations are flagged, not assumed.
 
-**deduplicate** — Two rows are the same application if they share the same email and job title (after normalizing). Rules:
+**deduplicate** — Two rows are the same application if they share the same email and job title. Email + job was chosen as the dedup key because it's the smallest combination that uniquely identifies one person's application to one role — name alone has collisions, email alone misses multi-job candidates.
 - Exact copy → keep one, report it
-- Same application, different status or date → keep the row with the latest Status Date
-- Backward move (newer date, earlier stage) → keep latest, flag as "history looks odd, please confirm"
+- Same application, different status or date → keep the row with the latest Status Date, because that's the most current truth we have
+- Backward move (newer date, earlier stage) → keep latest, flag as "history looks odd, please confirm" — the tool never silently decides what a backward move means
 - Same email, different job → not a duplicate, both rows stay
 
-**classify** — Each row gets one outcome: Stuck / Stuck unassigned / Age unknown / Not stuck / Finished / Needs review / Merged duplicate. Every row lands somewhere. Nothing is dropped.
+**classify** — Each row gets exactly one outcome: Stuck / Stuck unassigned / Age unknown / Not stuck / Finished / Needs review / Merged duplicate. Every row lands somewhere because the row-accounting check at the end requires the numbers to balance — a row that falls through the cracks would break that invariant.
 
-**compare** — Loads the history file from the last run and labels each stuck candidate:
+**compare** — Loads the history file from the last run and labels each stuck candidate. The office manager doesn't just need to know who's stuck today — she needs to know what changed. A candidate stuck for the third week in a row is a different problem from one who just showed up.
 - **New this week** — stuck now, wasn't stuck last run
 - **Still stuck** — stuck in both runs, days carried over
 - **Moved on** — stuck last run, resolved now
-- **Dropped from export** — was stuck last run, missing from this file entirely (flagged, not assumed resolved)
+- **Dropped from export** — was stuck last run, missing from this file entirely (flagged, not assumed resolved — could be a filtered export)
 
 First run has no history, so every candidate is labelled "first run."
 
-**write_outputs** — Builds the per-manager workbooks and the summary workbook. Runs the row reconciliation check before writing. If the numbers don't balance, it stops.
+**write_outputs** — Runs the row reconciliation check *before* writing, not after. If the numbers don't balance, nothing is written. A partial output that looks complete is worse than no output at all.
 
 ---
 
 ## Assumptions
 
-| What | Assumed |
-|---|---|
-| Export scope | All open candidates, not just recent applicants |
-| Terminal status | Only `Rejected` — no Accepted or Hired |
-| Day limits | 7d for New candidate, Send Assessment, Interview Scheduled, Offer Sent — 3d for Assessment Completed, Interview Requested |
-| Run date | Today, unless the user passes an explicit export date |
-| Dedup key | Normalized email + job title (falls back to name if email is blank) |
-| Conflict resolution | Latest Status Date wins |
-| Ambiguous dates | Read as US month/day, with a warning |
-| Manager emails | Not in the export — a `managers.csv` file maps names to addresses |
-| Run schedule | Customer runs weekly and consistently — a skipped week makes returning candidates look "new this week" |
+| What | Assumed | Why |
+|---|---|---|
+| Export scope | All open candidates, not just recent applicants | If the export is filtered to last week's new ones, candidates stuck for 2+ weeks are invisible. The tool can't flag what it can't see. |
+| Terminal status | Only `Rejected` — no Accepted or Hired | That's all the sample data shows. An accepted offer currently looks stuck — this is the most important assumption to validate with the customer. |
+| Day limits | 7d for passive stages (New, Send Assessment, Interview Scheduled, Offer Sent) — 3d for active stages (Assessment Completed, Interview Requested) | The customer said "more than a week" for general stuck. 3 days was chosen for the two stages where the candidate has already done their part — those deserve a faster response. All limits live in settings.yaml and can be changed without touching code. |
+| Run date | Today's date | The customer exports and runs on Mondays, so today is the right reference point. A `run_date` override exists in settings.yaml for cases where the export and run dates differ. |
+| Dedup key | Normalized email + job title | Email alone misses someone applying to two jobs. Name alone has collisions. Email + job is the smallest key that uniquely identifies one application. Falls back to name if email is blank. |
+| Conflict resolution | Latest Status Date wins | When two rows describe the same application, the most recent status is the most current truth. First-seen would silently ignore progress the candidate has made. |
+| Ambiguous dates | Read as MM/DD/YYYY with a warning | The sample data and the customer are US-based. A warning is logged so the office manager can spot any misreads. |
+| Manager emails | Not in the export — mapped via managers.csv | The export only has names. A separate mapping file is the simplest approach that doesn't require a database or API call. |
+| Run schedule | Weekly and consistent | The week-over-week comparison only stores the last run. A skipped week makes returning candidates appear as "new this week." This is a known limitation — documented in what to build next. |
 
 ---
 

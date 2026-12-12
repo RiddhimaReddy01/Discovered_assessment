@@ -71,6 +71,16 @@ Before shipping this, I'd want answers to these:
 5. **Is "today" the day the tool runs, or the date on the export file?** For Monday runs on a Friday export, those are different numbers.
 6. **Are 3 days and 7 days actually the right thresholds for each stage?** We assumed them. Worth a quick confirmation.
 
+And a few more I'd want to understand before calling this production-ready:
+
+7. **Who actually sends the assessment link — does Discovered do it automatically, or does someone on the team send it manually?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Those are different problems with different owners.
+
+8. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or just pick up the phone? Understanding the next step shows where the friction is after the tool does its job.
+
+9. **Is there anything happening with a candidate that doesn't show up in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not. That erodes trust fast.
+
+10. **How often does a manager handle something but forget to update Discovered?** If that's common, the stuck list will always have false positives. Good to know upfront so we can set expectations — or build a way for managers to mark something resolved without logging into the ATS.
+
 ---
 
 ## Input

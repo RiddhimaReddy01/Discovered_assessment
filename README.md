@@ -141,6 +141,14 @@ read_csv → validate → normalize → profile → deduplicate → classify →
 
 8. **What output format is preferred?** We chose a single Excel summary workbook because the office manager already works in Excel and can attach each tab as an email. One file per manager is a small config change if preferred.
 
+9. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Different problem, different owner.
+
+10. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or call directly? Understanding what happens next shows where the friction is after the tool does its job — and what to build next.
+
+11. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not. That erodes trust fast.
+
+12. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations — or build a lightweight way for managers to mark something resolved without logging into the ATS.
+
 ---
 
 ## How to run

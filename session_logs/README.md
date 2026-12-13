@@ -1,9 +1,10 @@
 # Session Logs Index
 
-12 JSONL raw agent logs (Phase 1) + 2 markdown summaries (Phase 2).
+23 JSONL raw agent logs (Phase 1 + Phase 2) + 2 markdown summaries.
 
-Each JSONL file is one Claude Code session exported verbatim. The markdown files are
-hand-written summaries because the Phase 2 sessions were not exported as JSONL.
+Each JSONL file is one Claude Code session exported verbatim from `~/.claude/projects/`.
+The markdown files are hand-written summaries written at the time; the raw JSONL for the
+same Phase 2 work is now also present in this folder.
 
 ---
 
@@ -30,19 +31,31 @@ Chronological order. All sessions on Dec 10 unless noted.
 
 ---
 
-## Phase 2 — 2026-12-12 / 2026-12-13 (judge feedback → implementation)
+## Phase 2 — 2026-12-11 / 2026-12-12 / 2026-12-13 (judge feedback → implementation)
 
-Raw JSONL exports were not saved for Phase 2 sessions. Summaries below were written
-immediately after each session.
+Raw JSONL files recovered from `~/.claude/projects/` and added to this folder.
+Markdown summaries were written at the time and remain for readability.
 
-| File | Date | What happened |
-|------|------|---------------|
-| `session_2026-12-12.md` | Dec 12 | Adversarial bug hunt A9–A13: 6 bugs found by code review, 5 adversarial tests written red-first, 4 fixes applied, all 13 adversarial tests green by end of session |
-| `session_2026-12-13-phase2-tests.md` | Dec 13 | Test-first Phase 2 development: baseline 60/74 passing, 12 expected Phase 2 failures written red-first, full implementation (router, per-manager workbooks, emailer, assign sub-command), all tests green |
+| File | Date (local) | Size | What happened |
+|------|-------------|------|---------------|
+| `d6576b32-...jsonl` | Dec 11 00:07 | 0.78 MB | Early Phase 2 planning — judge feedback read, output format spec |
+| `d3a6a143-...jsonl` | Dec 11 18:34 | 0.25 MB | Routing design — per-manager workbook spec, three-bucket router design |
+| `e6cb2d05-...jsonl` | Dec 11 18:39 | 1.17 MB | Adversarial bug hunt A9–A13: 6 bugs found by code review, 5 red tests written, 4 fixes applied |
+| `2965548f-...jsonl` | Dec 12 13:01 | 0.25 MB | Phase 2 test suite baseline — 60/74 passing, 12 red Phase 2 tests written |
+| `ce4c30ce-...jsonl` | Dec 12 12:18 | 0.77 MB | router.py + route_issues — three-bucket split, key_lookup, stale-index guard |
+| `1d33b7ea-...jsonl` | Dec 12 14:17 | 0.33 MB | writer.py Phase 2 — per-manager workbooks, unassigned workbook, row accounting |
+| `466d335d-...jsonl` | Dec 12 19:01 | 0.74 MB | assign sub-command — interactive prompt, job-title grouping, assignments.csv append |
+| `b323d97a-...jsonl` | Dec 12 20:14 | 1.04 MB | emailer.py — SMTP delivery, --eml-dir flag, office manager Email B, failure isolation |
+| `2c42c801-...jsonl` | Dec 12 23:44 | 0.47 MB | End-to-end test + managers.csv role column + proof runs on messy_input.csv |
+| `51f0df5d-...jsonl` | Dec 13 00:26 | 1.17 MB | test_e2e.py + test_assign.py — full E2E suite, all tests green |
+| `19252d5e-...jsonl` | Dec 13 00:51 | 1.13 MB | Phase 2 final QA — 13 adversarial tests all pass, proof run verified |
 
-> **Note for reviewer:** if you need raw JSONL evidence for Phase 2, the Dec 12-13 sessions
-> can be exported from Claude Code's local history (`~/.claude/projects/*/` on the submitter's
-> machine). The markdown summaries above document the same work with verbatim user prompts.
+**Markdown summaries (same work, more readable):**
+
+| File | What it covers |
+|------|----------------|
+| `session_2026-12-12.md` | Adversarial bug hunt A9–A13 — 4 fixes, test results |
+| `session_2026-12-13-phase2-tests.md` | Test-first Phase 2 implementation — baseline, red tests, full implementation |
 
 ---
 

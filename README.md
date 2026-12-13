@@ -11,11 +11,12 @@ Every Monday, the office manager at a 60-person home services company exports th
    ```
    python stuck_candidates.py "your-file.csv"
    ```
+   **That one command does everything.** By the time it finishes, every hiring manager has already received their email with their workbook attached, and the office manager has received the unassigned candidates file and the weekly changes file. No second step is needed unless some candidates had no manager on record (see step 4).
 3. Open the `output/` folder. You will find:
    - **One Excel file per hiring manager** — it has already been emailed to them automatically. Open it to see what they received.
-   - **`assignments_needed.xlsx`** — candidates with no hiring manager yet. Review and run the assign command below if needed.
+   - **`unassigned_MM-DD-YYYY.xlsx`** — candidates with no hiring manager yet. Review and run the assign command below if needed.
    - **`changes_this_week.xlsx`** — who is new on the list this week and who has been resolved since last week.
-4. If any candidates in `assignments_needed.xlsx` need a manager, run:
+4. **Only if** `unassigned_MM-DD-YYYY.xlsx` has candidates: run
    ```
    python stuck_candidates.py assign
    ```
@@ -107,6 +108,9 @@ After classification, every row is assigned to exactly one output path. Assignme
 | `new` or `moved on` this week | — | `changes_this_week_MM-DD-YYYY.xlsx` (office manager) |
 | All rows | — | `summary_MM-DD-YYYY.xlsx` (master, internal) |
 
+**Why data issues go to the hiring manager, not the office manager:**
+The office manager's time is the constraint the whole tool is built around — she was spending two hours every Monday doing manual triage and distribution. Routing all data issues to her, even ones with a known manager, would put that triage work back in her lap: she'd have to read each issue, figure out who owns the candidate, and forward it. That is the problem this tool solves. So the rule is: if a manager is on record, the issue goes to them directly. The office manager's workbook only contains issues where no manager could be identified — the ones only she can route. The tradeoff is that a hiring manager's email may include a Tab 2 (data quality issues) alongside Tab 1 (stuck candidates). That is intentional: they get one email with everything about their candidates, and the office manager's list stays short.
+
 ---
 
 ### Input
@@ -168,6 +172,21 @@ read_csv → validate → normalize → profile → deduplicate → classify →
 | **router** | Splits rows and issues into three buckets: `by_manager` (stuck rows with a known manager), `unassigned` (no manager, or STUCK_UNASSIGNED), `changes` (new or moved-on this week) | Keeps write_outputs simple — it receives pre-grouped data, not a flat list to filter itself |
 | **write_outputs** | Builds `summary.xlsx` (master), one workbook per hiring manager, `assignments_needed.xlsx`, and `changes_this_week.xlsx`; checks row accounting before writing | If `stuck + not_stuck + ... ≠ rows_read`, stops and prints the discrepancy instead of writing partial output |
 | **emailer** | Sends each hiring manager their workbook via SMTP, or writes `.eml` drafts to `--eml-dir`; sends the office manager `assignments_needed.xlsx` + changes file; one SMTP connection for the whole run; one manager's failure does not abort the rest | Decoupled from write_outputs so email can be skipped, staged, or retried without re-running the pipeline |
+
+**Verified on `exercise_sample.csv` (47 rows, run date 2026-12-13):**
+
+| Output | Count |
+|---|---|
+| Rows read | 47 |
+| Stuck candidates | 35 |
+| Dana Wu — Tab 1 (stuck) | 17 |
+| Dana Wu — Tab 2 (data issues) | 3 |
+| Mike Torres — Tab 1 (stuck) | 9 |
+| Mike Torres — Tab 2 (data issues) | 5 |
+| Unassigned — Assignment Required | 10 |
+| Changes this week | 1 |
+| Total data quality issues (summary) | 13 |
+| Emails sent | 3 (Dana Wu, Mike Torres, office manager) |
 
 ---
 
@@ -476,7 +495,7 @@ Still open from the full Step 3 vision:
 - Credentials vault — `.env` file works locally but is not production-safe
 
 **Step 4 — Better week-over-week tracking.**
-Right now `history.json` only stores the last run. Two problems this causes: (1) if the office manager skips a Monday, everyone shows as "new this week" on the next run; (2) there's no way to see that a candidate has been stuck for six weeks in a row. Replacing it with a small SQLite database (ships with Python, no new install) fixes both — it stores the full run history and counts how many weeks each candidate has appeared on the list.
+Right now `history.json` only stores the        last run. Two problems this causes: (1) if the office manager skips a Monday, everyone shows as "new this week" on the next run; (2) there's no way to see that a candidate has been stuck for six weeks in a row. Replacing it with a small SQLite database (ships with Python, no new install) fixes both — it stores the full run history and counts how many weeks each candidate has appeared on the list.
 
 **Step 5 — Harden the dedup key before scaling.**
 The deduplication key is `(email, job)`. If a customer's ATS doesn't export email addresses, the key breaks and candidates get incorrectly merged or silently dropped. A fallback key (candidate name + job) needs to be in place before this tool is used with a different ATS or a larger customer.

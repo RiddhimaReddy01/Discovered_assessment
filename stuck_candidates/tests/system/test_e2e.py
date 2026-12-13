@@ -149,10 +149,17 @@ def test_e2e_02_missing_manager():
         ])
         assert result.returncode == 0, f"returncode={result.returncode}\nstderr={result.stderr}"
         assert glob.glob(os.path.join(out, "summary_*.xlsx"))
-        mike_files = glob.glob(os.path.join(out, "Mike_Torres_*.xlsx"))
+        # Mike Torres is not in managers.csv, so the candidate must be escalated to the office manager.
         asgn_files = glob.glob(os.path.join(out, "unassigned_*.xlsx"))
-        assert asgn_files or len(mike_files) > 0, \
-            "Neither unassigned_*.xlsx nor Mike_Torres workbook found — candidate lost"
+        assert asgn_files, "unassigned_*.xlsx not found — missing-manager candidate was not escalated"
+        wb = load_workbook(asgn_files[0])
+        assert "Assignment Required" in wb.sheetnames
+        ws = wb["Assignment Required"]
+        names = [ws.cell(r, 1).value for r in range(2, ws.max_row + 1)]
+        assert "Jo Brown" in names, f"Jo Brown not in Assignment Required tab; names: {names}"
+        # No separate Mike_Torres workbook should be created (manager not in directory)
+        assert not glob.glob(os.path.join(out, "Mike_Torres_*.xlsx")), \
+            "Mike_Torres_*.xlsx should not exist when manager is not in managers.csv"
 
 
 # ── E2E-03: Known manager, blank Status Date ─────────────────────────────────

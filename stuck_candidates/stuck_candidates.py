@@ -202,19 +202,32 @@ def main() -> None:
     from pipeline.emailer import send_emails as _send_emails
     _mgr_files = {k: v for k, v in _result.items() if not k.startswith("_") and v}
     _office_files = [v for k in ("_assignments_needed", "_changes_this_week") if (v := _result.get(k))]
+    _email_result = None
     try:
-        _send_emails(_mgr_files, _load_managers(args.managers), _office_files,
-                     datetime.now().strftime("%d %b %Y"), eml_dir=args.eml_dir,
-                     manager_counts=_result.get("_manager_counts", {}),
-                     office_counts=_result.get("_office_counts", {}))
+        _email_result = _send_emails(_mgr_files, _load_managers(args.managers), _office_files,
+                                     datetime.now().strftime("%d %b %Y"), eml_dir=args.eml_dir,
+                                     manager_counts=_result.get("_manager_counts", {}),
+                                     office_counts=_result.get("_office_counts", {}))
     except (RuntimeError, EnvironmentError, OSError) as _e:
         print(f"Warning: email send skipped — {_e}")
 
     stuck_total = counts[Outcome.STUCK] + counts[Outcome.STUCK_UNASSIGNED]
+    _mgr_workbooks = len(_mgr_files)
+    _manual = _result.get("_office_counts", {}).get("unassigned", 0)
+
     print(
         f"Done. {rows_read} rows read -> {stuck_total} stuck candidates. "
         f"Output: {args.out}/"
     )
+    print(f"  Workbooks generated: {_mgr_workbooks} manager workbook(s)")
+    if _email_result:
+        _rcpts = ", ".join(_email_result.get("recipients", [])) or "none"
+        print(f"  Emails sent: {_email_result['sent']} ({_rcpts})")
+        if _email_result.get("failed", 0):
+            _failed_r = ", ".join(_email_result.get("failed_recipients", []))
+            print(f"  Emails failed: {_email_result['failed']} ({_failed_r}) — retry after fixing SMTP config")
+    if _manual:
+        print(f"  Candidates needing manual intervention: {_manual} — run 'assign' sub-command")
 
     if args.metrics:
         import runpy, pathlib

@@ -104,13 +104,15 @@ def send_emails(manager_files, managers, office_files, run_date, eml_dir=None,
             with open(os.path.join(eml_dir, label + ".eml"), "wb") as fh:
                 fh.write(msg.as_bytes())
         print(f"{len(msgs)} email(s) staged to {eml_dir}/")
-        return
+        return {"sent": len(msgs), "failed": 0, "recipients": [msg["To"] for _, msg in msgs], "staged": True}
 
     # SMTP delivery
     host = os.environ["SMTP_HOST"]
     port = int(os.environ["SMTP_PORT"])
     sent = 0
     failed = 0
+    recipients = []
+    failed_recipients = []
     with smtplib.SMTP(host, port) as smtp:
         if port == 587:
             smtp.ehlo()
@@ -120,7 +122,10 @@ def send_emails(manager_files, managers, office_files, run_date, eml_dir=None,
             try:
                 smtp.send_message(msg)
                 sent += 1
+                recipients.append(msg["To"])
             except smtplib.SMTPException as exc:
                 print(f"Warning: failed to send to {msg['To']}: {exc}")
                 failed += 1
+                failed_recipients.append(msg["To"])
     print(f"{sent} email(s) sent, {failed} failed.")
+    return {"sent": sent, "failed": failed, "recipients": recipients, "failed_recipients": failed_recipients}

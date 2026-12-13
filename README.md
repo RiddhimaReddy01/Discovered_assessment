@@ -4,6 +4,21 @@ Every Monday, the office manager at a 60-person home services company exports th
 
 ---
 
+## Reviewer Guide
+
+Quick links for the assessor:
+
+- **Definition of done** — [`My definition of done.pdf`](My%20definition%20of%20done.pdf)
+- **Original submission** — commit `e91a4f0` (Phase 1 baseline, before Phase 2 work)
+- **Feedback and revision decisions** — [`docs/feedback_revision.md`](docs/feedback_revision.md)
+- **Raw agent logs** — [`session_logs/`](session_logs/)
+- **Test results and adversarial findings** — [`stuck_candidates/tests/`](stuck_candidates/tests/)
+- **Sample generated outputs** — [`proof/`](proof/)
+- **Reuse and next steps** — [`Short_Note_Whats_next.pdf`](Short_Note_Whats_next.pdf)
+- **Engineering internals** (pipeline design, routing, robustness matrix) — [`docs/engineering.md`](docs/engineering.md)
+
+---
+
 ## For the office manager — your Monday routine
 
 1. Export this week's applicant file from Discovered as a CSV or Excel file.
@@ -11,11 +26,11 @@ Every Monday, the office manager at a 60-person home services company exports th
    ```
    python stuck_candidates.py "your-file.csv"
    ```
-   **That one command does everything.** By the time it finishes, every hiring manager has already received their email with their workbook attached, and the office manager has received the unassigned candidates file and the weekly changes file. No second step is needed unless some candidates had no manager on record (see step 4).
+   **That one command does everything.** When it finishes, the completion summary shows which hiring managers received their email and which (if any) had delivery issues. The office manager receives the unassigned candidates file and the weekly changes file. No second step is needed unless some candidates had no manager on record (see step 4).
 3. Open the `output/` folder. You will find:
-   - **One Excel file per hiring manager** — it has already been emailed to them automatically. Open it to see what they received.
+   - **One Excel file per hiring manager** — it has been emailed to them (check the completion summary for delivery status). Open it to see what they received.
    - **`unassigned_MM-DD-YYYY.xlsx`** — candidates with no hiring manager yet. Review and run the assign command below if needed.
-   - **`changes_this_week.xlsx`** — who is new on the list this week and who has been resolved since last week.
+   - **`changes_this_week_MM-DD-YYYY.xlsx`** — who is new on the list this week and who has been resolved since last week.
 4. **Only if** `unassigned_MM-DD-YYYY.xlsx` has candidates: run
    ```
    python stuck_candidates.py assign
@@ -25,7 +40,7 @@ Every Monday, the office manager at a 60-person home services company exports th
 
 **If you see an error message:** check that the file path in step 2 is correct and that the file has the expected columns (Candidate Name, Email, Job Title, Status, Status Date, Hiring Manager). Full troubleshooting is in the [How to run](#how-to-run) section below.
 
-**First run note:** the week-over-week comparison has no history yet — every candidate will show as "first run" in the Changes tab. From the second run onward, it will show who is new and who has resolved.
+**First run note:** the week-over-week comparison has no history yet — the Changes tab will show zero records on the first run. This is expected behavior. From the second run onward, it will show who is new and who has resolved.
 
 ---
 
@@ -43,27 +58,9 @@ Every Monday, the office manager at a 60-person home services company exports th
 - **`assign` sub-command** — interactive prompt that groups unassigned candidates by job title and writes assignments to `config/assignments.csv` (append-only). Re-running on the same export promotes newly assigned candidates to their manager's workbook.
 - **`role` column in `managers.csv`** — distinguishes `hiring_manager` from `office_manager`. Old two-column files default to `hiring_manager` with a warning so nothing breaks.
 
-**Design decisions made explicit:**
-- SMTP config via env vars — keeps credentials out of the repo. A `.env` file in `stuck_candidates/` works locally.
-- Plain-text email body for now — fast to test, readable in any mail client. HTML template is next (Step 5 in "What to build next").
-- Assignments are append-only — `assignments.csv` is never overwritten, only appended to. Prevents accidental re-assignment and makes it auditable.
-
 ---
 
-## How it works
-
-Candidates move through the pipeline in one direction:
-
-```
-New Candidate → Send Assessment → Assessment Completed
-  → Interview Requested → Interview Scheduled → Offer Sent → Offer Accepted (Hired)
-```
-
-One gap: the export has no "Hired" or "Accepted" status — `Rejected` is the only terminal status. So an accepted offer looks permanently stuck at "Offer Sent." That's the most important thing to fix with the customer before trusting the output fully.
-
----
-
-### What "stuck" means
+## What "stuck" means
 
 A candidate is stuck when their application has sat in the same status longer than that status allows.
 
@@ -89,172 +86,6 @@ Thresholds live in `config/settings.yaml` — customer can change them without t
 | **Stuck, unassigned** | Over the limit, no hiring manager on record → goes to `unassigned_MM-DD-YYYY.xlsx` for the office manager to assign via the `assign` command |
 | **Age unknown** | Open status but no readable Status Date → flagged in Data Quality Issues; if no manager, also goes to the unassigned workbook |
 | **Needs review** | Unknown status, future date, or conflicting duplicate → flagged in Data Quality Issues; not counted as stuck |
-
-### How routing works
-
-After classification, every row is assigned to exactly one output path. Assignment takes priority over issue type — if a manager is on record, the row and its issues both go to their workbook.
-
-| Candidate state | Manager assigned? | Goes to |
-|---|---|---|
-| `STUCK` | Yes | Hiring manager workbook Tab 1 + emailed |
-| `STUCK` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
-| `AGE_UNKNOWN` | Yes | Hiring manager workbook Tab 2 (Data Quality Issues) + emailed |
-| `AGE_UNKNOWN` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
-| `NEEDS_REVIEW` | Yes | Hiring manager workbook Tab 1 + emailed |
-| `NEEDS_REVIEW` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
-| `NOT_STUCK` or `FINISHED` | — | `summary.xlsx` only |
-| Data issue (Warning/Conflict) | Yes | Hiring manager workbook Tab 2 |
-| Data issue (Warning/Conflict) | No | `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
-| `new` or `moved on` this week | — | `changes_this_week_MM-DD-YYYY.xlsx` (office manager) |
-| All rows | — | `summary_MM-DD-YYYY.xlsx` (master, internal) |
-
-**Why data issues go to the hiring manager, not the office manager:**
-The office manager's time is the constraint the whole tool is built around — she was spending two hours every Monday doing manual triage and distribution. Routing all data issues to her, even ones with a known manager, would put that triage work back in her lap: she'd have to read each issue, figure out who owns the candidate, and forward it. That is the problem this tool solves. So the rule is: if a manager is on record, the issue goes to them directly. The office manager's workbook only contains issues where no manager could be identified — the ones only she can route. The tradeoff is that a hiring manager's email may include a Tab 2 (data quality issues) alongside Tab 1 (stuck candidates). That is intentional: they get one email with everything about their candidates, and the office manager's list stays short.
-
----
-
-### Input
-
-**Formats accepted:** `.csv` and `.xlsx` / `.xls`
-
-**Why xlsx:** the sample data provided by the customer was an Excel file. ATS exports from tools like Discovered often come as Excel. Supporting xlsx means the office manager does not need to convert the file before running the tool.
-
-**Required columns** (order does not matter):
-`Candidate Name`, `Email`, `Job Title`, `Status`, `Status Date`, `Hiring Manager`
-
-**Known optional:** `Assessment Score` (noted in output but not used in stuck logic)
-
-**Extra columns:** ignored with a note in the Data Quality tab.
-
-**Date formats accepted:** ISO (`2026-11-12`), US (`11/12/2026`), written (`Nov 12, 2026`), Excel serial numbers, and a dozen more. Unreadable date → `age_unknown` outcome.
-
----
-
-### Output
-
-Every run writes these files to the output folder (default: `output/`). All filenames include the run date in `MM-DD-YYYY` format.
-
-| File | Who uses it |
-|---|---|
-| `summary_MM-DD-YYYY.xlsx` | Internal master — all candidates, all issues, full audit trail |
-| `{First}_{Last}_MM-DD-YYYY.xlsx` | Each hiring manager — their stuck candidates and their data issues |
-| `unassigned_MM-DD-YYYY.xlsx` | Office manager — candidates with no hiring manager, routed via the `assign` command |
-| `changes_this_week_MM-DD-YYYY.xlsx` | Office manager — who is new on the list and who resolved since last week |
-| `unassigned.csv` | Input to the `assign` command — regenerated each run |
-
-**`summary_MM-DD-YYYY.xlsx` tabs:**
-
-| Tab | What it contains |
-|---|---|
-| **Overview** | Run date, records processed, stuck count, data issues, manager breakdown |
-| **[Manager Name]** | One tab per hiring manager — their stuck candidates, sorted closest-to-hire first |
-| **No Hiring Manager** | Stuck candidates with no manager on record; unreadable-date rows with no manager |
-| **Changes This Week** | Every stuck candidate labelled `new`, `still stuck`, `moved on`, or `first run` vs. last week |
-| **Data Quality Issues** | Every problem found — unreadable dates, merged duplicates, unknown statuses, candidates missing from this week's export. Nothing is silently fixed. |
-
----
-
-### Pipeline
-
-```
-read_csv → validate → normalize → profile → deduplicate → classify → compare → router → write_outputs → emailer
-```
-
-| Step | What it does | Why |
-|---|---|---|
-| **read_csv** | Reads CSV or Excel in 1,000-row chunks; finds columns by name not position | Handles reordered exports and large files without blowing up memory |
-| **validate** | Checks required columns; stops on missing column or empty file; notes extra columns | Fail fast with a plain message rather than a cryptic crash later |
-| **normalize** | Parses dates in 13+ formats; lowercases status; trims email; strips punctuation from names | Makes everything comparable before any matching or classification runs |
-| **profile** | Counts rows; records date range | Populates the Overview tab summary |
-| **deduplicate** | Groups by (email + job); latest Status Date wins; flags backward moves; anonymous rows get unique keys | Prevents the same application being counted twice or silently dropped |
-| **classify** | Applies day limits from settings.yaml; every row gets exactly one outcome | Nothing is dropped — every row lands somewhere |
-| **compare** | Loads history.json from the last run; labels each stuck candidate new / still stuck / moved on | Gives the office manager a week-over-week view, not just a snapshot |
-| **router** | Splits rows and issues into three buckets: `by_manager` (stuck rows with a known manager), `unassigned` (no manager, or STUCK_UNASSIGNED), `changes` (new or moved-on this week) | Keeps write_outputs simple — it receives pre-grouped data, not a flat list to filter itself |
-| **write_outputs** | Builds `summary.xlsx` (master), one workbook per hiring manager, `assignments_needed.xlsx`, and `changes_this_week.xlsx`; checks row accounting before writing | If `stuck + not_stuck + ... ≠ rows_read`, stops and prints the discrepancy instead of writing partial output |
-| **emailer** | Sends each hiring manager their workbook via SMTP, or writes `.eml` drafts to `--eml-dir`; sends the office manager `assignments_needed.xlsx` + changes file; one SMTP connection for the whole run; one manager's failure does not abort the rest | Decoupled from write_outputs so email can be skipped, staged, or retried without re-running the pipeline |
-
-**Verified on `exercise_sample.csv` (47 rows, run date 2026-12-13):**
-
-| Output | Count |
-|---|---|
-| Rows read | 47 |
-| Stuck candidates | 35 |
-| Dana Wu — Tab 1 (stuck) | 17 |
-| Dana Wu — Tab 2 (data issues) | 3 |
-| Mike Torres — Tab 1 (stuck) | 9 |
-| Mike Torres — Tab 2 (data issues) | 5 |
-| Unassigned — Assignment Required | 10 |
-| Changes this week | 1 |
-| Total data quality issues (summary) | 13 |
-| Emails sent | 3 (Dana Wu, Mike Torres, office manager) |
-
----
-
-### Robustness
-
-| Case | What happens |
-|---|---|
-| Missing or blank Status Date | `age_unknown` → Data Quality Issues tab; if manager known, routed to their workbook Tab 2; if no manager, to `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
-| Unrecognised date format | Same as above |
-| Future date | `needs_review` → flagged in Data Quality |
-| Ambiguous date (11/12/2026) | Read as MM/DD/YYYY with a warning |
-| Excel serial date (e.g. `45670`) | Converted via Excel epoch formula |
-| No hiring manager | `stuck_unassigned` → No Hiring Manager tab in `summary.xlsx` + `unassigned_MM-DD-YYYY.xlsx`; use the `assign` command to assign |
-| Duplicate rows, same application | Latest Status Date wins; merge reported in Data Quality |
-| Same candidate, two jobs | Both rows kept — not a duplicate |
-| Anonymous rows (blank name + blank email) | Each gets a unique internal key — no silent merge |
-| Unknown status value | `needs_review` — not counted as stuck |
-| Extra columns | Ignored with a note |
-| Missing required column | Hard stop with a plain error message |
-| Empty file | Hard stop with a plain error message |
-| Excel file with leading blank rows | Reader skips all-None rows before treating a row as headers |
-| 10,000+ row file | Chunked reading; tested at 12,000 rows in 0.52s |
-| Corrupt or missing history.json | First-run mode — labels everything "first run", writes a fresh history |
-| Missing `assignments.csv` | Silently skipped — all unassigned candidates remain unassigned |
-| `managers.csv` has no `role` column | All managers defaulted to `hiring_manager` with a warning; office manager email skipped |
-| SMTP failure for one manager | Logged and skipped — remaining managers still receive their emails |
-| Missing SMTP env vars | Aborts email step with a clear list of missing variables; output files are still written |
-| Manager has only data quality issues, zero stuck rows | Workbook still written (Tab 1 has headers, no data rows); Email A still sent |
-| Manager has no rows and no data issues this week | No workbook written; no email sent; manager not mentioned in any output file |
-| No `office_manager` row in `managers.csv` | `unassigned_*.xlsx` still written; Email B skipped with a warning; all hiring manager emails proceed |
-| Assignment key (email + job) not in this week's export | Silently ignored — the assignment waits for the candidate to reappear in a future export |
-| Row accounting mismatch (`stuck + not_stuck + ... ≠ rows_read`) | Aborts before writing any output; prints full count breakdown to stderr |
-
-All cases above are covered by unit, integration, adversarial (13 scenarios), and end-to-end test suites in `stuck_candidates/tests/`.
-
----
-
-### Questions for the customer
-
-1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting on the candidate?** The next action is completely different — "send it" vs "nudge them to finish." *(Assumed: not sent yet — in assumptions.)*
-
-2. **How do you record an accepted offer?** There is no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever at "Offer Sent." This is the most important gap.
-
-3. **Can a candidate legitimately move backward in your pipeline?** The sample data has two candidates who appear to have done this. Is that a data error or a real re-application? The tool flags these but does not drop them.
-
-4. **What is the export scope — all open candidates ever, or just last week's new ones?** If filtered to recent applicants, the oldest stuck candidates are invisible. The tool assumes all open candidates are in the file.
-
-5. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Different problem, different owner.
-
-6. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or call directly? Understanding what happens next shows where the friction is — and what to build next.
-
-7. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not.
-
-8. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations.
-
-*The following questions arise now that emails are sent automatically (Phase 2):*
-
-9. **Does the office manager want a copy of every email sent to hiring managers?** Right now she sends them but doesn't receive them. If a manager says "I never got it," there's no audit trail.
-
-10. **Is the `SMTP_FROM` address a monitored inbox?** The email tells managers to "reply if something looks wrong." If that address is a noreply, replies go nowhere.
-
-11. **What should happen when a manager's email bounces?** Currently we log a warning to the console and move on. Does someone need to be notified — the office manager, another contact?
-
-12. **What if the tool runs twice in one week?** Each run sends a fresh set of emails. Managers would receive duplicates. Is that acceptable, or should there be a guard that skips sending if emails already went out today?
-
-13. **When does an assignment expire?** `assignments.csv` is append-only and grows indefinitely. If a candidate rejects the offer and reapplies six months later under the same email and job title, they'll be auto-assigned to whoever owned them last. Is that the right behaviour, or should assignments expire after a candidate resolves?
-
-14. **Who is responsible for keeping `managers.csv` up to date?** Now that emails are live, a wrong address causes a silent failure. If a manager leaves or changes email, who updates the file — and how quickly?
 
 ---
 
@@ -298,7 +129,7 @@ SMTP_PASS=yourpassword
 SMTP_FROM=you@example.com
 ```
 
-Emails send automatically at the end of step 1. Each hiring manager gets their workbook. The office manager gets the unassigned file and the weekly changes file.
+Emails send automatically at the end of step 1. Each hiring manager gets their workbook. The office manager gets the unassigned file and the weekly changes file. The completion summary at the end of the run shows the full delivery status — check it to confirm which managers received their email successfully.
 
 **Option B — save as drafts, no SMTP needed:**
 
@@ -472,9 +303,64 @@ Single tab. Same data as the Changes This Week tab in `summary.xlsx`:
 
 ---
 
+## Sample results
+
+**Verified on `exercise_sample.csv` (47 rows, run date 2026-12-13):**
+
+| Output | Count |
+|---|---|
+| Rows read | 47 |
+| Stuck candidates | 35 |
+| Dana Wu — Tab 1 (stuck) | 17 |
+| Dana Wu — Tab 2 (data issues) | 3 |
+| Mike Torres — Tab 1 (stuck) | 9 |
+| Mike Torres — Tab 2 (data issues) | 5 |
+| Unassigned — Assignment Required | 10 |
+| Changes this week | 1 |
+| Total data quality issues (summary) | 13 |
+| Emails sent | 3 (Dana Wu, Mike Torres, office manager) |
+
+Note: "Changes this week" shows 1 because this was the second run against the same export with an existing history baseline. A fresh run with no prior history baseline produces zero change records — this is expected behavior, not a bug.
+
+---
+
+## Questions for the customer
+
+1. **Does "Send Assessment" mean we still need to send it, or that it's been sent and we're waiting on the candidate?** The next action is completely different — "send it" vs "nudge them to finish." *(Assumed: not sent yet — in assumptions.)*
+
+2. **How do you record an accepted offer?** There is no "Hired" or "Accepted" status in the export. Right now, an accepted offer looks stuck forever at "Offer Sent." This is the most important gap.
+
+3. **Can a candidate legitimately move backward in your pipeline?** The sample data has two candidates who appear to have done this. Is that a data error or a real re-application? The tool flags these but does not drop them.
+
+4. **What is the export scope — all open candidates ever, or just last week's new ones?** If filtered to recent applicants, the oldest stuck candidates are invisible. The tool assumes all open candidates are in the file.
+
+5. **Who actually sends the assessment link — Discovered automatically, or someone on the team?** If the system sends it, "Send Assessment" stuck means the candidate is slow. If a person sends it, it means the team is slow. Different problem, different owner.
+
+6. **After a manager reads the stuck list, where do they go to act on it?** Do they log into Discovered, reply to the email, or call directly? Understanding what happens next shows where the friction is — and what to build next.
+
+7. **Is there anything happening with a candidate that doesn't appear in the export?** Background check in progress, offer on hold, candidate asked for more time — if those states aren't in the CSV, the tool will flag candidates as stuck when they're not.
+
+8. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations.
+
+*The following questions arise now that emails are sent automatically (Phase 2):*
+
+9. **Does the office manager want a copy of every email sent to hiring managers?** Right now she sends them but doesn't receive them. If a manager says "I never got it," there's no audit trail.
+
+10. **Is the `SMTP_FROM` address a monitored inbox?** The email tells managers to "reply if something looks wrong." If that address is a noreply, replies go nowhere.
+
+11. **What should happen when a manager's email bounces?** Currently we log a warning to the console and move on. Does someone need to be notified — the office manager, another contact?
+
+12. **What if the tool runs twice in one week?** Each run sends a fresh set of emails. Managers would receive duplicates. Is that acceptable, or should there be a guard that skips sending if emails already went out today?
+
+13. **When does an assignment expire?** `assignments.csv` is append-only and grows indefinitely. If a candidate rejects the offer and reapplies six months later under the same email and job title, they'll be auto-assigned to whoever owned them last. Is that the right behaviour, or should assignments expire after a candidate resolves?
+
+14. **Who is responsible for keeping `managers.csv` up to date?** Now that emails are live, a wrong address causes a silent send failure. If a manager leaves or changes email, who updates the file — and how quickly?
+
+---
+
 ## What to build next
 
-If this were a real customer, here's what I'd do in order — full detail in [whats_next.md](whats_next.md).
+If this were a real customer, here's what I'd do in order — full detail in [Short_Note_Whats_next.pdf](Short_Note_Whats_next.pdf).
 
 **Step 0 — Fix the data gap (no code, highest value).**
 Get the customer to add a "Hired" / "Offer Accepted" status in Discovered. Until then, every accepted offer looks permanently stuck. This is a 30-minute conversation, zero code, and it makes the output trustworthy overnight.
@@ -495,7 +381,7 @@ Still open from the full Step 3 vision:
 - Credentials vault — `.env` file works locally but is not production-safe
 
 **Step 4 — Better week-over-week tracking.**
-Right now `history.json` only stores the        last run. Two problems this causes: (1) if the office manager skips a Monday, everyone shows as "new this week" on the next run; (2) there's no way to see that a candidate has been stuck for six weeks in a row. Replacing it with a small SQLite database (ships with Python, no new install) fixes both — it stores the full run history and counts how many weeks each candidate has appeared on the list.
+Right now `history.json` only stores the last run. Two problems this causes: (1) if the office manager skips a Monday, everyone shows as "new this week" on the next run; (2) there's no way to see that a candidate has been stuck for six weeks in a row. Replacing it with a small SQLite database (ships with Python, no new install) fixes both — it stores the full run history and counts how many weeks each candidate has appeared on the list.
 
 **Step 5 — Harden the dedup key before scaling.**
 The deduplication key is `(email, job)`. If a customer's ATS doesn't export email addresses, the key breaks and candidates get incorrectly merged or silently dropped. A fallback key (candidate name + job) needs to be in place before this tool is used with a different ATS or a larger customer.
@@ -504,9 +390,6 @@ The deduplication key is `(email, job)`. If a customer's ATS doesn't export emai
 
 **Reuse thinking:** the patterns built here are not specific to this customer. The routing design (`by_manager / unassigned / changes` buckets) works for any tool that sends different data to different people. Role-based `managers.csv` works for any team where one person owns the full picture and others own subsets. Append-only `assignments.csv` is the right model for any manual override that needs an audit trail. Env-var SMTP config works for any tool that sends automated email without a dedicated send service. The whole pipeline — classify, route, write, send — can be adapted to any ATS export with a column rename.
 
-- [product_understanding.md](stuck_candidates/product_understanding.md) — full definition of done and reuse thinking
-- [docs/HLD.md](docs/HLD.md) and [docs/adr/](docs/adr/) — design background and architecture decision records
-- [docs/feedback_revision.md](docs/feedback_revision.md) — judge feedback and revisions
-- [docs/phase_2_built.md](docs/phase_2_built.md) — what Phase 2 delivered
-- [docs/revised_design_plan.md](docs/revised_design_plan.md) — revised design plan
+- [product_understanding.md](product_understanding.md) — full definition of done and reuse thinking
+- [docs/engineering.md](docs/engineering.md) — pipeline design, routing table, robustness matrix, and architecture decisions
 - [session_logs/](session_logs/) — raw agent session logs

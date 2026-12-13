@@ -160,7 +160,7 @@ def _write_manager_workbook(manager_norm, m_rows, m_issues, manager_info, out_di
     ws2 = wb.create_sheet("Data Quality Issues")
     _write_issue_rows(ws2, m_issues, key_lookup or {})
 
-    safe_display = manager_info["display_name"].replace(" ", "_")
+    safe_display = manager_info["display_name"].title().replace(" ", "_")
     path = os.path.join(out_dir, f"{safe_display}_{run_date}.xlsx")
     n = 2
     # only deduplicate within this run — re-runs overwrite the previous file
@@ -263,6 +263,14 @@ def write_outputs(
     key_lookup = {(r.get("email_norm", ""), r.get("job_norm", "")): r for r in rows}
     row_by_manager, unassigned_rows, _changes = _route_rows(rows)
     issue_by_manager, unassigned_issues = _route_issues(issues, key_lookup, rows)
+
+    # Re-route rows whose manager_norm has no valid delivery address in the directory.
+    # Keeps the original manager name on the row for reference.
+    _reroute = [n for n in list(row_by_manager) if n not in managers or managers[n].get("role", "hiring_manager") != "hiring_manager"]
+    for _n in _reroute:
+        unassigned_rows.extend(row_by_manager.pop(_n))
+        if _n in issue_by_manager:
+            unassigned_issues.extend(issue_by_manager.pop(_n))
 
     # Candidates referenced only by unassigned data issues (e.g. ambiguous-date NOT_STUCK rows)
     # must also appear in unassigned.csv so the office manager can assign them. After assignment

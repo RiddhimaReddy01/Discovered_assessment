@@ -1,5 +1,5 @@
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import List, Optional, Tuple
 
 from .models import Warning
@@ -21,15 +21,16 @@ _DATE_FMTS = [
 ]
 
 _EXCEL_EPOCH = datetime(1899, 12, 30)
+_QUOTE_CHARS = "\"'“”"
 
 
 def _parse_date(raw) -> Optional[str]:
     """Returns ISO date string or None. Never raises."""
-    raw = (raw or "").strip()
+    raw = (raw or "").strip().strip(_QUOTE_CHARS)
     if not raw:
         return None
     raw = re.sub(r"[T ]\d{1,2}:\d{2}.*$", "", raw).strip()  # strip HH:MM and anything after
-    # Excel serial number (4–6 digits, no separators)
+    # Excel serial number (4-6 digits, no separators)
     if re.fullmatch(r"\d{4,6}", raw):
         try:
             return (_EXCEL_EPOCH + timedelta(days=int(raw))).strftime("%Y-%m-%d")
@@ -48,6 +49,12 @@ def _norm_key(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _is_ambiguous_slash(raw: str) -> bool:
+    parts = raw.split("/")
+    return (len(parts) == 3 and all(p.strip().isdigit() for p in parts)
+            and 1 <= int(parts[0]) <= 12 and 1 <= int(parts[1]) <= 12)
+
+
 def normalize(rows: List[dict]) -> Tuple[List[dict], List[Warning]]:
     warnings: List[Warning] = []
     out: List[dict] = []
@@ -61,18 +68,11 @@ def normalize(rows: List[dict]) -> Tuple[List[dict], List[Warning]]:
             warnings.append(Warning(i, "Status Date", raw_date, msg,
                                     name=r.get("Candidate Name", ""),
                                     email=r.get("Email", "")))
-        elif datetime.strptime(parsed, "%Y-%m-%d").date() > date.today():
-            warnings.append(Warning(i, "Status Date", raw_date, "status date is in the future",
+        elif _is_ambiguous_slash(raw_date.strip()):
+            warnings.append(Warning(i, "Status Date", raw_date,
+                                    "ambiguous date — parsed as US (MM/DD); verify if EU (DD/MM) was intended",
                                     name=r.get("Candidate Name", ""),
                                     email=r.get("Email", "")))
-            # keep parsed — classifier uses run_date and handles days < 0 → NEEDS_REVIEW
-        elif re.match(r"\d{1,2}/\d{1,2}/\d{4}$", raw_date.strip()):
-            parts = raw_date.strip().split("/")
-            if int(parts[0]) <= 12 and int(parts[1]) <= 12:
-                warnings.append(Warning(i, "Status Date", raw_date,
-                                        "ambiguous date — read as MM/DD/YYYY",
-                                        name=r.get("Candidate Name", ""),
-                                        email=r.get("Email", "")))
         r["status_date"] = parsed
 
         r["status_norm"] = r.get("Status", "").strip().lower()

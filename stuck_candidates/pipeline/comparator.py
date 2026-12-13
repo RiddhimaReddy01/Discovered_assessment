@@ -9,7 +9,10 @@ from .models import Warning
 def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warning], Optional[str], dict]:
     if os.path.exists(history_path):
         with open(history_path) as fh:
-            history = json.load(fh)
+            try:
+                history = json.load(fh)
+            except json.JSONDecodeError:
+                history = {}  # corrupt file → treat as first run
         prev_data: dict = {
             (item["key"] if isinstance(item, dict) else item): (item if isinstance(item, dict) else {})
             for item in history.get("stuck_keys", [])

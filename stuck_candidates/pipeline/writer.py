@@ -84,12 +84,14 @@ def write_outputs(
     unassigned = [r for r in rows if r.get("outcome") == Outcome.STUCK_UNASSIGNED.value]
     age_unknown = [r for r in rows if r.get("outcome") == Outcome.AGE_UNKNOWN.value]
 
-    # age_unknown with a manager goes to their tab; without goes to No Hiring Manager
+    needs_review = [r for r in rows if r.get("outcome") == Outcome.NEEDS_REVIEW.value]
+
+    # age_unknown and needs_review with a manager go to their tab; without go to No Hiring Manager
     by_manager: dict = {}
-    for row in stuck + [r for r in age_unknown if r.get("manager_norm", "").strip()]:
+    for row in stuck + [r for r in age_unknown + needs_review if r.get("manager_norm", "").strip()]:
         m = row.get("manager_norm", "").strip() or "unknown"
         by_manager.setdefault(m, []).append(row)
-    unassigned = unassigned + [r for r in age_unknown if not r.get("manager_norm", "").strip()]
+    unassigned = unassigned + [r for r in age_unknown + needs_review if not r.get("manager_norm", "").strip()]
 
     wb = Workbook()
     wb.remove(wb.active)
@@ -242,7 +244,9 @@ def _issue_type(w: Warning) -> str:
 
 def _plain_message(w: Warning) -> str:
     if w.field == "Status Date":
-        return f'Date could not be read: "{w.raw_value}"' if w.raw_value.strip() else "Status date is blank"
+        if not w.raw_value.strip():
+            return "Status date is blank"
+        return f'{w.message}: "{w.raw_value}"'
     if w.field == "wow":
         return "Was flagged last week but not in this file"
     return w.message

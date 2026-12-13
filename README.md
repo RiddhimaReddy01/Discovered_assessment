@@ -97,8 +97,10 @@ After classification, every row is assigned to exactly one output path. Assignme
 |---|---|---|
 | `STUCK` | Yes | Hiring manager workbook Tab 1 + emailed |
 | `STUCK` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
-| `AGE_UNKNOWN` or `NEEDS_REVIEW` | Yes | Hiring manager workbook Tab 1 + emailed |
-| `AGE_UNKNOWN` or `NEEDS_REVIEW` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
+| `AGE_UNKNOWN` | Yes | Hiring manager workbook Tab 2 (Data Quality Issues) + emailed |
+| `AGE_UNKNOWN` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
+| `NEEDS_REVIEW` | Yes | Hiring manager workbook Tab 1 + emailed |
+| `NEEDS_REVIEW` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
 | `NOT_STUCK` or `FINISHED` | — | `summary.xlsx` only |
 | Data issue (Warning/Conflict) | Yes | Hiring manager workbook Tab 2 |
 | Data issue (Warning/Conflict) | No | `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
@@ -173,7 +175,7 @@ read_csv → validate → normalize → profile → deduplicate → classify →
 
 | Case | What happens |
 |---|---|
-| Missing or blank Status Date | `age_unknown` → No Hiring Manager tab + Data Quality note |
+| Missing or blank Status Date | `age_unknown` → Data Quality Issues tab; if manager known, routed to their workbook Tab 2; if no manager, to `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
 | Unrecognised date format | Same as above |
 | Future date | `needs_review` → flagged in Data Quality |
 | Ambiguous date (11/12/2026) | Read as MM/DD/YYYY with a warning |
@@ -483,4 +485,9 @@ The deduplication key is `(email, job)`. If a customer's ATS doesn't export emai
 
 **Reuse thinking:** the patterns built here are not specific to this customer. The routing design (`by_manager / unassigned / changes` buckets) works for any tool that sends different data to different people. Role-based `managers.csv` works for any team where one person owns the full picture and others own subsets. Append-only `assignments.csv` is the right model for any manual override that needs an audit trail. Env-var SMTP config works for any tool that sends automated email without a dedicated send service. The whole pipeline — classify, route, write, send — can be adapted to any ATS export with a column rename.
 
-See [product_understanding.md](stuck_candidates/product_understanding.md) for the full definition of done and reuse thinking. See [docs/HLD.md](docs/HLD.md) and [docs/adr/](docs/adr/) for the design background. Raw agent session logs are in [session_logs/](session_logs/).
+- [product_understanding.md](stuck_candidates/product_understanding.md) — full definition of done and reuse thinking
+- [docs/HLD.md](docs/HLD.md) and [docs/adr/](docs/adr/) — design background and architecture decision records
+- [docs/feedback_revision.md](docs/feedback_revision.md) — judge feedback and revisions
+- [docs/phase_2_built.md](docs/phase_2_built.md) — what Phase 2 delivered
+- [docs/revised_design_plan.md](docs/revised_design_plan.md) — revised design plan
+- [session_logs/](session_logs/) — raw agent session logs

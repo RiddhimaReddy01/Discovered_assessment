@@ -28,15 +28,28 @@ def _stage_rank(status: str) -> int:
         return len(_STAGE_ORDER)
 
 
+def _load_assignments(path: str) -> dict:
+    """Returns {(email_norm, job_norm): manager_norm} from assignments.csv."""
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        return {(r["email_norm"], r["job_norm"]): r["manager_norm"] for r in csv.DictReader(fh)}
+
+
 def _load_managers(path: str) -> dict:
     managers: dict = {}
     if not os.path.exists(path):
         return managers
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        for row in csv.DictReader(fh):
+        reader = csv.DictReader(fh)
+        has_role = "role" in (reader.fieldnames or [])
+        if not has_role:
+            print("Warning: managers.csv has no 'role' column — all managers defaulted to hiring_manager. Add an office_manager row to enable office manager emails.")
+        for row in reader:
             managers[row["normalized_name"].strip().lower()] = {
                 "display_name": row["display_name"].strip(),
                 "email": row["email"].strip(),
+                "role": row.get("role", "hiring_manager").strip() or "hiring_manager",
             }
     return managers
 
@@ -68,6 +81,16 @@ def _closest_to_hire_first(rows: List[dict]) -> List[dict]:
     return sorted(rows, key=lambda r: _stage_rank(r.get("status_norm", "")))
 
 
+def _write_unassigned_csv(rows: List[dict], out_dir: str) -> None:
+    if not rows:
+        return
+    fields = ["Candidate Name", "Email", "Job Title", "Status", "days_stuck", "reason", "email_norm", "job_norm"]
+    with open(os.path.join(out_dir, "unassigned.csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
 def write_outputs(
     rows: List[dict],
     issues: list,
@@ -75,10 +98,20 @@ def write_outputs(
     managers_path: str,
     out_dir: str,
     last_run_date: str = None,
+    assignments_path: str = None,
 ) -> None:
     os.makedirs(out_dir, exist_ok=True)
     managers = _load_managers(managers_path)
+    assignments = _load_assignments(assignments_path)
     run_date = date.today().isoformat()
+
+    # apply any office-manager assignments from previous assign run
+    for row in rows:
+        key = (row.get("email_norm", ""), row.get("job_norm", ""))
+        if key in assignments and not row.get("manager_norm", "").strip():
+            row["manager_norm"] = assignments[key]
+            if row.get("outcome") == Outcome.STUCK_UNASSIGNED.value:
+                row["outcome"] = Outcome.STUCK.value
 
     stuck = [r for r in rows if r.get("outcome") == Outcome.STUCK.value]
     unassigned = [r for r in rows if r.get("outcome") == Outcome.STUCK_UNASSIGNED.value]
@@ -92,6 +125,7 @@ def write_outputs(
         m = row.get("manager_norm", "").strip() or "unknown"
         by_manager.setdefault(m, []).append(row)
     unassigned = unassigned + [r for r in age_unknown + needs_review if not r.get("manager_norm", "").strip()]
+    _write_unassigned_csv(unassigned, out_dir)
 
     wb = Workbook()
     wb.remove(wb.active)

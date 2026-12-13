@@ -38,7 +38,8 @@ Each status has a time limit. Cross it and you're stuck.
 | Status | Limit | Why it matters | What to do |
 |---|---|---|---|
 | New candidate | 7 days | Applied and nobody has looked at them | Review and decide whether to send the assessment |
-| Send Assessment | 7 days | Assessment hasn't been completed | Send it, or nudge the candidate to finish |
+| Send Assessment |
+ 7 days | Assessment hasn't been completed | Send it, or nudge the candidate to finish |
 | Assessment Completed | 3 days | They finished — nobody called | Review the result and call to request an interview |
 | Interview Requested | 3 days | Invited but never booked | Call or text to get a time on the calendar |
 | Interview Scheduled | 7 days | Scheduled over a week ago, no outcome recorded | Record the result — offer or reject |

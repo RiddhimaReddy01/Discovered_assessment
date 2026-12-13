@@ -15,10 +15,91 @@ from pipeline.normalizer import normalize
 from pipeline.profiler import profile
 from pipeline.reader import read_csv
 from pipeline.validator import validate
-from pipeline.writer import write_outputs
+from pipeline.writer import write_outputs, _load_managers
+
+
+def _cmd_assign(argv) -> None:
+    parser = argparse.ArgumentParser(description="Assign unassigned candidates to hiring managers.")
+    parser.add_argument("--out",         default="output",               help="Directory containing unassigned.csv")
+    parser.add_argument("--managers",    default="config/managers.csv")
+    parser.add_argument("--assignments", default="config/assignments.csv")
+    args = parser.parse_args(argv)
+
+    unassigned_csv = os.path.join(args.out, "unassigned.csv")
+    if not os.path.exists(unassigned_csv):
+        print(f"No unassigned candidates found. Run the tool first to generate {unassigned_csv}.")
+        return
+
+    import csv as _csv
+    with open(unassigned_csv, newline="", encoding="utf-8-sig") as fh:
+        rows = list(_csv.DictReader(fh))
+
+    if not rows:
+        print("No unassigned candidates to assign.")
+        return
+
+    managers = _load_managers(args.managers)
+    if not managers:
+        print(f"No managers found in {args.managers}.")
+        return
+
+    manager_list = sorted(managers.items(), key=lambda x: x[1]["display_name"])
+
+    by_job: dict = {}
+    for row in rows:
+        job = row.get("Job Title", "").strip() or "Unknown Job"
+        by_job.setdefault(job, []).append(row)
+
+    new_assignments = []
+    print(f"\n{len(by_job)} unassigned job(s) found.\n")
+
+    for job, job_rows in by_job.items():
+        print(f"  Job: {job} ({len(job_rows)} candidate(s))")
+        for r in job_rows:
+            print(f"    - {r.get('Candidate Name', '—')}  ({r.get('days_stuck', '?')} days)")
+        print()
+        for i, (_, info) in enumerate(manager_list, 1):
+            print(f"    {i}. {info['display_name']}")
+        print(f"    0. Skip\n")
+
+        while True:
+            choice = input("  Assign to > ").strip()
+            if choice == "0":
+                print()
+                break
+            if choice.isdigit() and 1 <= int(choice) <= len(manager_list):
+                manager_norm, manager_info = manager_list[int(choice) - 1]
+                for r in job_rows:
+                    new_assignments.append({
+                        "email_norm": r.get("email_norm", ""),
+                        "job_norm":   r.get("job_norm", ""),
+                        "manager_norm": manager_norm,
+                    })
+                print(f"  → Assigned to {manager_info['display_name']}\n")
+                break
+            print("  Invalid choice, try again.")
+
+    if not new_assignments:
+        print("No assignments made.")
+        return
+
+    file_exists = os.path.exists(args.assignments)
+    os.makedirs(os.path.dirname(args.assignments) or ".", exist_ok=True)
+    with open(args.assignments, "a", newline="", encoding="utf-8") as fh:
+        w = _csv.DictWriter(fh, fieldnames=["email_norm", "job_norm", "manager_norm"])
+        if not file_exists:
+            w.writeheader()
+        w.writerows(new_assignments)
+
+    print(f"{len(new_assignments)} assignment(s) saved to {args.assignments}.")
+    print("Re-run the tool with the same export to send hiring manager emails.")
 
 
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "assign":
+        _cmd_assign(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(
         description="Identify stuck candidates from an ATS CSV export."
     )
@@ -27,6 +108,7 @@ def main() -> None:
     parser.add_argument("--managers", default="config/managers.csv")
     parser.add_argument("--history",  default="data/history.json")
     parser.add_argument("--out",      default="output", help="Output directory for .xlsx files")
+    parser.add_argument("--assignments", default="config/assignments.csv")
     parser.add_argument("--metrics",  action="store_true", help="Show performance metrics after run")
     args = parser.parse_args()
 
@@ -79,7 +161,7 @@ def main() -> None:
         )
         sys.exit(1)
 
-    write_outputs(rows, all_issues, data_profile, args.managers, args.out, last_run_date)
+    write_outputs(rows, all_issues, data_profile, args.managers, args.out, last_run_date, args.assignments)
 
     os.makedirs(os.path.dirname(args.history) or ".", exist_ok=True)
     with open(args.history, "w") as fh:

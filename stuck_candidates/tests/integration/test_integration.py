@@ -1,4 +1,6 @@
 """Integration tests: ADR rules, happy path, edge cases, downstream failures."""
+import csv
+import glob
 import json
 import os
 import tempfile
@@ -61,8 +63,8 @@ def _pipeline(raw_rows, tmp_dir, managers_path=None, out_dir=None):
     rows, conflicts = deduplicate(rows)
     rows, _ = classify(rows, cfg)
     rows, _, _, _ = compare(rows, hist)
-    write_outputs(rows, [], DataProfile(rows_read=len(raw_rows)), mgr, out)
-    return rows, conflicts, out
+    result = write_outputs(rows, [], DataProfile(rows_read=len(raw_rows)), mgr, out)
+    return rows, conflicts, out, result
 
 
 # ── Happy path ────────────────────────────────────────────────────────────────
@@ -77,7 +79,7 @@ def test_happy_path_e2e():
         _row("f@x.com", "New Candidate",  "2024-03-01", ""),         # no mgr → stuck_unassigned
     ]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, out = _pipeline(raw, tmp)
+        rows, _, out, _ = _pipeline(raw, tmp)
         outcomes = {r["Email"]: r["outcome"] for r in rows}
         assert outcomes["a@x.com"] == Outcome.STUCK.value
         assert outcomes["b@x.com"] == Outcome.NOT_STUCK.value
@@ -97,7 +99,7 @@ def test_adr_day_limit_boundary():
         _row("ov@x.com",  "New Candidate", "2024-03-07", "dana wu"),  # 8d  > limit
     ]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, _ = _pipeline(raw, tmp)
+        rows, _, _, _ = _pipeline(raw, tmp)
     outcomes = {r["Email"]: r["outcome"] for r in rows}
     assert outcomes["at@x.com"] == Outcome.NOT_STUCK.value
     assert outcomes["ov@x.com"] == Outcome.STUCK.value
@@ -106,7 +108,7 @@ def test_adr_day_limit_boundary():
 def test_adr_terminal_becomes_finished():
     raw = [_row("r@x.com", "Rejected", "2024-03-01", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, out = _pipeline(raw, tmp)
+        rows, _, out, _ = _pipeline(raw, tmp)
         assert rows[0]["outcome"] == Outcome.FINISHED.value
         # finished rows must never appear in per-manager workbooks
         assert not any(f.endswith("_stuck.xlsx") for f in os.listdir(out))
@@ -115,14 +117,14 @@ def test_adr_terminal_becomes_finished():
 def test_adr_no_manager_is_stuck_unassigned():
     raw = [_row("x@x.com", "New Candidate", "2024-03-01", manager="")]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, _ = _pipeline(raw, tmp)
+        rows, _, _, _ = _pipeline(raw, tmp)
     assert rows[0]["outcome"] == Outcome.STUCK_UNASSIGNED.value
 
 
 def test_adr_unknown_status_is_needs_review():
     raw = [_row("x@x.com", "Some Invented Status", "2024-03-01", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, _ = _pipeline(raw, tmp)
+        rows, _, _, _ = _pipeline(raw, tmp)
     assert rows[0]["outcome"] == Outcome.NEEDS_REVIEW.value
 
 
@@ -147,7 +149,7 @@ def test_duplicate_rows_deduped_and_invariant_holds():
         _row("ok@x.com",  "Rejected",      "2024-03-01", "dana wu"),
     ]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, conflicts, _ = _pipeline(raw, tmp)
+        rows, conflicts, _, _ = _pipeline(raw, tmp)
     assert len(conflicts) == 1
     assert len(rows) + len(conflicts) == len(raw)
 
@@ -155,14 +157,14 @@ def test_duplicate_rows_deduped_and_invariant_holds():
 def test_future_date_becomes_needs_review():
     raw = [_row("x@x.com", "New Candidate", "9999-01-01", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, _ = _pipeline(raw, tmp)
+        rows, _, _, _ = _pipeline(raw, tmp)
     assert rows[0]["outcome"] == Outcome.NEEDS_REVIEW.value
 
 
 def test_malformed_date_becomes_age_unknown():
     raw = [_row("x@x.com", "New Candidate", "not-a-date", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
-        rows, _, _ = _pipeline(raw, tmp)
+        rows, _, _, _ = _pipeline(raw, tmp)
     assert rows[0]["outcome"] == Outcome.AGE_UNKNOWN.value
 
 
@@ -177,7 +179,7 @@ def test_missing_config_file_raises():
 def test_missing_managers_csv_still_writes():
     raw = [_row("x@x.com", "New Candidate", "2024-03-01", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
-        _, _, out = _pipeline(raw, tmp, managers_path="/nonexistent/managers.csv")
+        _, _, out, _ = _pipeline(raw, tmp, managers_path="/nonexistent/managers.csv")
         assert os.path.exists(os.path.join(out, "summary.xlsx"))
 
 
@@ -191,7 +193,7 @@ def test_manager_name_collision_no_oversized_sheet():
         _row("b@x.com", "New Candidate", "2024-03-01", long_b),
     ]
     with tempfile.TemporaryDirectory() as tmp:
-        _, _, out = _pipeline(raw, tmp)
+        _, _, out, _ = _pipeline(raw, tmp)
         wb = openpyxl.load_workbook(os.path.join(out, "summary.xlsx"))
         for name in wb.sheetnames:
             assert len(name) <= 31, f"sheet '{name}' is {len(name)} chars (Excel max is 31)"
@@ -205,3 +207,60 @@ def test_corrupt_history_json_raises():
         rows, _ = normalize([_row()])
         with pytest.raises(json.JSONDecodeError):
             compare(rows, hist)
+
+
+# ── Helpers for Phase 2 tests ─────────────────────────────────────────────────
+
+def _make_managers_csv(tmp_dir, rows):
+    path = os.path.join(tmp_dir, "managers.csv")
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["normalized_name", "display_name", "email", "role"])
+        w.writeheader()
+        w.writerows(rows)
+    return path
+
+
+# ── Phase 2 output shape tests ────────────────────────────────────────────────
+
+def test_phase2_per_manager_workbook_exists():
+    """After a full pipeline run with a stuck row, a per-manager .xlsx file appears in out_dir.
+    FAILS until _write_manager_workbook is implemented."""
+    with tempfile.TemporaryDirectory() as tmp:
+        mgr_path = _make_managers_csv(tmp, [
+            {"normalized_name": "dana wu", "display_name": "Dana Wu",
+             "email": "dana@x.com", "role": "hiring_manager"},
+        ])
+        raw = [_row("a@x.com", "New Candidate", "2024-03-01", "dana wu")]  # 14d → stuck
+        _, _, out, _ = _pipeline(raw, tmp, managers_path=mgr_path)
+        # per-manager files are named like dana_wu_2024-03-15.xlsx (not summary.xlsx)
+        per_manager = [f for f in glob.glob(os.path.join(out, "*_*.xlsx"))
+                       if not f.endswith("summary.xlsx")]
+        assert len(per_manager) >= 1, "expected at least one per-manager workbook"
+
+
+def test_phase2_assignments_needed_exists_when_unassigned():
+    """assignments_needed.xlsx is created when at least one row has no manager.
+    FAILS until write_outputs Phase 2 impl is done."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = [_row("x@x.com", "New Candidate", "2024-03-01", manager="")]
+        _, _, out, _ = _pipeline(raw, tmp)
+        assert os.path.exists(os.path.join(out, "assignments_needed.xlsx"))
+
+
+def test_phase2_summary_xlsx_still_exists():
+    """summary.xlsx is still written in Phase 2 (regression guard).
+    Should PASS today."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = [_row("a@x.com", "New Candidate", "2024-03-10", "dana wu")]
+        _, _, out, _ = _pipeline(raw, tmp)
+        assert os.path.exists(os.path.join(out, "summary.xlsx"))
+
+
+def test_phase2_changes_this_week_file_written():
+    """A changes_this_week_*.xlsx file is created in out_dir.
+    FAILS until _write_changes_this_week_file is implemented."""
+    with tempfile.TemporaryDirectory() as tmp:
+        raw = [_row("a@x.com", "New Candidate", "2024-03-10", "dana wu")]
+        _, _, out, _ = _pipeline(raw, tmp)
+        matches = glob.glob(os.path.join(out, "changes_this_week_*.xlsx"))
+        assert len(matches) == 1, f"expected exactly one changes_this_week_*.xlsx, got {matches}"

@@ -1,3 +1,5 @@
-normalized_name,display_name,email
-dana wu,Dana Wu,dana.wu@example.com
-mike torres,Mike Torres,mike.torres@example.com
+normalized_name,display_name,email,role
+dana wu,Dana Wu,dana.wu@example.com,hiring_manager
+mike torres,Mike Torres,mike.torres@example.com,hiring_manager
+jan smith,Jan Smith,jan.smith@example.com,hiring_manager
+riddhima reddy,Riddhima Reddy,riddhimareddy1@gmail.com,office_manager

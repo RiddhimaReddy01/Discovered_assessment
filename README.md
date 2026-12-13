@@ -14,19 +14,21 @@ Quick links for the assessor:
 - **Raw agent logs** — [`session_logs/`](session_logs/)
 - **Test results and adversarial findings** — [`stuck_candidates/tests/`](stuck_candidates/tests/)
 - **Sample generated outputs** — [`proof/`](proof/)
-- **Reuse and next steps** — [`Short_Note_Whats_next.pdf`](Short_Note_Whats_next.pdf)
+- **Reuse and next steps** — [`Short_Note_Whats_next_Phase_1.pdf`](Short_Note_Whats_next_Phase_1.pdf)
 - **Engineering internals** (pipeline design, routing, robustness matrix) — [`docs/engineering.md`](docs/engineering.md)
 
 ---
 
 ## For the office manager — your Monday routine
 
+> **Before your first run:** email sending requires a one-time setup. Ask your IT contact to complete the [email setup](#2-send-emails) section. Once that is done, emails go out automatically every week with no extra steps.
+
 1. Export this week's applicant file from Discovered as a CSV or Excel file.
-2. Open a terminal in this folder and run:
+2. Open the **Terminal** (on Windows: right-click the `stuck_candidates` folder → *Open in Terminal*) and run:
    ```
    python stuck_candidates.py "your-file.csv"
    ```
-   **That one command does everything.** When it finishes, the completion summary shows which hiring managers received their email and which (if any) had delivery issues. The office manager receives the unassigned candidates file and the weekly changes file. No second step is needed unless some candidates had no manager on record (see step 4).
+   Replace `your-file.csv` with the actual filename you exported. **That one command does everything.** When it finishes, the summary shows which hiring managers received their email and which (if any) had delivery issues. No second step is needed unless some candidates had no manager on record (see step 4).
 3. Open the `output/` folder. You will find:
    - **One Excel file per hiring manager** — it has been emailed to them (check the completion summary for delivery status). Open it to see what they received.
    - **`unassigned_MM-DD-YYYY.xlsx`** — candidates with no hiring manager yet. Review and run the assign command below if needed.
@@ -137,7 +139,15 @@ Emails send automatically at the end of step 1. Each hiring manager gets their w
 python stuck_candidates.py "weekly-export.csv" --eml-dir output/emails
 ```
 
-Writes one `.eml` file per email to `output/emails/`. Open any of them in your email client and send manually.
+Writes one `.eml` file per email to `output/emails/`. **No emails are sent.** Open each file in your email client and send manually. The completion summary will show *"Email drafts created: 3 — no emails sent"* so it is clear nothing was delivered yet.
+
+**Option C — skip email entirely:**
+
+```powershell
+python stuck_candidates.py "weekly-export.csv" --no-email
+```
+
+Generates workbooks only. Nothing is sent or saved as a draft.
 
 ---
 
@@ -176,7 +186,8 @@ Assignments are saved to `config/assignments.csv`. Re-run step 1 on the same exp
 | `--config` | `config/settings.yaml` | Day limits and terminal statuses. |
 | `--managers` | `config/managers.csv` | Manager names, emails, and roles. |
 | `--assignments` | `config/assignments.csv` | Saved manual assignments from the `assign` sub-command. |
-| `--eml-dir` | off | Write emails as `.eml` files here instead of sending via SMTP. |
+| `--eml-dir` | off | Write emails as `.eml` draft files instead of sending. No SMTP needed. Open the files in your email client to send manually. |
+| `--no-email` | off | Skip email entirely — generate workbooks only. Useful for dry runs or when SMTP is not configured. |
 | `--metrics` | off | Print rows/sec, peak memory, and elapsed time. |
 
 ---
@@ -360,7 +371,7 @@ Note: "Changes this week" shows 1 because this was the second run against the sa
 
 ## What to build next
 
-If this were a real customer, here's what I'd do in order — full detail in [Short_Note_Whats_next.pdf](Short_Note_Whats_next.pdf).
+If this were a real customer, here's what I'd do in order — full detail in [Short_Note_Whats_next_Phase_1.pdf](Short_Note_Whats_next_Phase_1.pdf).
 
 **Step 0 — Fix the data gap (no code, highest value).**
 Get the customer to add a "Hired" / "Offer Accepted" status in Discovered. Until then, every accepted offer looks permanently stuck. This is a 30-minute conversation, zero code, and it makes the output trustworthy overnight.

@@ -135,6 +135,7 @@ def main() -> None:
     parser.add_argument("--out",      default="output", help="Output directory for .xlsx files")
     parser.add_argument("--assignments", default="config/assignments.csv")
     parser.add_argument("--eml-dir",  default=None, help="Write emails as .eml files to this directory instead of sending via SMTP")
+    parser.add_argument("--no-email", action="store_true", help="Skip email step entirely — only generate workbooks")
     parser.add_argument("--metrics",  action="store_true", help="Show performance metrics after run")
     args = parser.parse_args()
 
@@ -203,13 +204,14 @@ def main() -> None:
     _mgr_files = {k: v for k, v in _result.items() if not k.startswith("_") and v}
     _office_files = [v for k in ("_assignments_needed", "_changes_this_week") if (v := _result.get(k))]
     _email_result = None
-    try:
-        _email_result = _send_emails(_mgr_files, _load_managers(args.managers), _office_files,
-                                     datetime.now().strftime("%d %b %Y"), eml_dir=args.eml_dir,
-                                     manager_counts=_result.get("_manager_counts", {}),
-                                     office_counts=_result.get("_office_counts", {}))
-    except (RuntimeError, EnvironmentError, OSError) as _e:
-        print(f"Warning: email send skipped — {_e}")
+    if not args.no_email:
+        try:
+            _email_result = _send_emails(_mgr_files, _load_managers(args.managers), _office_files,
+                                         datetime.now().strftime("%d %b %Y"), eml_dir=args.eml_dir,
+                                         manager_counts=_result.get("_manager_counts", {}),
+                                         office_counts=_result.get("_office_counts", {}))
+        except (RuntimeError, EnvironmentError, OSError) as _e:
+            print(f"Warning: email send skipped — {_e}")
 
     stuck_total = counts[Outcome.STUCK] + counts[Outcome.STUCK_UNASSIGNED]
     _mgr_workbooks = len(_mgr_files)
@@ -222,7 +224,10 @@ def main() -> None:
     print(f"  Workbooks generated: {_mgr_workbooks} manager workbook(s)")
     if _email_result:
         _rcpts = ", ".join(_email_result.get("recipients", [])) or "none"
-        print(f"  Emails sent: {_email_result['sent']} ({_rcpts})")
+        if _email_result.get("staged"):
+            print(f"  Email drafts created: {_email_result['sent']} ({_rcpts}) — no emails sent")
+        else:
+            print(f"  Emails sent: {_email_result['sent']} ({_rcpts})")
         if _email_result.get("failed", 0):
             _failed_r = ", ".join(_email_result.get("failed_recipients", []))
             print(f"  Emails failed: {_email_result['failed']} ({_failed_r}) — retry after fixing SMTP config")

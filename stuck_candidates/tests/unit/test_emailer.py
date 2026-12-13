@@ -182,3 +182,29 @@ def test_single_smtp_connection(monkeypatch):
             _emailer.send_emails(files, mgrs, _office_files(tmp), "12-12-2026")
     # SMTP() constructed exactly once regardless of manager count
     assert mock_cls.call_count == 1
+
+
+# ── draft mode (--eml-dir) ───────────────────────────────────────────────────
+
+def test_draft_mode_returns_staged_true():
+    with tempfile.TemporaryDirectory() as tmp:
+        files = _manager_files(tmp, "alice smith")
+        mgrs = _mgr("alice smith", "Alice Smith", "manager1@example.com")
+        eml_dir = os.path.join(tmp, "drafts")
+        result = _emailer.send_emails(files, mgrs, [], "12-12-2026", eml_dir=eml_dir)
+    assert result["staged"] is True
+    assert result["sent"] == 1
+    assert result["failed"] == 0
+
+
+def test_draft_mode_writes_eml_files_not_smtp():
+    with tempfile.TemporaryDirectory() as tmp:
+        files = _manager_files(tmp, "alice smith", "bob jones")
+        mgrs = _two_hiring_managers()
+        eml_dir = os.path.join(tmp, "drafts")
+        with patch("pipeline.emailer.smtplib.SMTP") as mock_smtp:
+            _emailer.send_emails(files, mgrs, [], "12-12-2026", eml_dir=eml_dir)
+        # SMTP must never be opened when eml_dir is set
+        mock_smtp.assert_not_called()
+        eml_files = [f for f in os.listdir(eml_dir) if f.endswith(".eml")]
+        assert len(eml_files) >= 2

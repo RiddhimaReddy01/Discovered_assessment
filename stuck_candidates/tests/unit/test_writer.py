@@ -489,7 +489,7 @@ def test_T4_duplicate_assignment_last_write_wins():
         assert result[("a@b.com", "eng")] == "riddhima reddy"
 
 
-# T5a — manager in assignments.csv but not in managers.csv → workbook created, no crash
+# T5a — manager in assignments.csv but not in managers.csv → redirected to unassigned, no crash
 def test_T5_unknown_manager_workbook_created():
     with tempfile.TemporaryDirectory() as tmp:
         mgr_path = _managers_csv(tmp, [
@@ -503,9 +503,29 @@ def test_T5_unknown_manager_workbook_created():
             [_unassigned_row()], [], _profile(1), mgr_path, tmp,
             assignments_path=asgn_path,
         )
-        assert "ghost manager" in result
-        assert result["ghost manager"] is not None
-        assert os.path.exists(result["ghost manager"])
+
+        # No workbook is generated for an unknown manager
+        assert "ghost manager" not in result
+
+        # Candidate appears in unassigned.csv (no silent data loss)
+        unassigned_csv = os.path.join(tmp, "unassigned.csv")
+        assert os.path.exists(unassigned_csv)
+        with open(unassigned_csv, newline="") as fh:
+            csv_rows = list(csv.DictReader(fh))
+        assert any(r.get("email_norm") == "c@d.com" for r in csv_rows)
+
+        # Candidate appears in unassigned Excel workbook
+        xlsx_path = result.get("_assignments_needed")
+        assert xlsx_path is not None
+        assert os.path.exists(xlsx_path)
+        wb = load_workbook(xlsx_path)
+        ws = wb["Assignment Required"]
+        emails_in_xlsx = [ws.cell(row, 2).value for row in range(2, ws.max_row + 1)]
+        assert "c@d.com" in emails_in_xlsx
+
+        # No email is addressed to an unknown manager (only known manager keys present)
+        manager_keys = {k for k in result if not k.startswith("_")}
+        assert "ghost manager" not in manager_keys
 
 
 # Fix 1: data-issue-only candidates appear in unassigned.csv after pipeline run

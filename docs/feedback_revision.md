@@ -1,6 +1,31 @@
 # Feedback Revision: Output Format & Routing Logic
 
-## Judge Feedback Summary
+## What feedback I accepted
+
+Fletcher's core observation was correct: Phase 1 still required the office manager to manually split and email the report. That is the two hours the tool was built to eliminate. I accepted that feedback in full and built Phase 2 to close it.
+
+Changes made in response:
+- One workbook per hiring manager, emailed automatically at the end of every run.
+- A dedicated office manager workbook (`unassigned_MM-DD-YYYY.xlsx`) for candidates with no manager on record.
+- A separate week-over-week file (`changes_this_week_MM-DD-YYYY.xlsx`) also sent to the office manager.
+- An `assign` sub-command so the office manager can record ownership without editing files manually.
+- The master `summary.xlsx` retained as an internal audit record (not emailed).
+
+## Where I exercised independent judgment
+
+| Decision | Reason |
+|---|---|
+| Retained `summary.xlsx` | Provides a full internal audit record. Removing it would eliminate the only place all candidates appear in one view. |
+| Redirected unknown managers to the office manager's unassigned workbook | An assignment pointing to a manager not in `managers.csv` cannot be delivered. Creating a workbook for an unknown recipient would silently lose candidates. Redirecting to unassigned keeps them visible and actionable. |
+| Required manual assignment confirmation via `assign` sub-command | Guessing candidate ownership based on job title alone produces incorrect assignments at scale. The office manager knows her team; the tool should not decide for her. |
+| Deferred direct ATS integration | Discovered's API capabilities and the customer's integration permissions are unconfirmed. Building a push integration before those are known would create a dependency that may never be used. |
+| Softened the "zero customer-specific logic" claim | Different customers may have fundamentally different identity rules, stage transitions, and ownership structures. The more accurate claim is that the core pipeline is reusable and most onboarding work is configuration — not that the codebase transfers unchanged. |
+
+Data-quality corrections remain the customer's responsibility. The tool flags problems and routes them to the right person; it does not silently fix or discard them. This matches how data quality works in practice — the system of record is Discovered, not this tool.
+
+---
+
+## Original feedback
 
 The current tool writes one `summary.xlsx` with all hiring manager tabs combined.
 The office manager must manually split and distribute it — that is part of the two hours
@@ -17,7 +42,7 @@ the customer asked to eliminate.
 |---|---|---|---|
 | `summary.xlsx` | Internal only | No | Preserved as-is — master record |
 | `{First}_{Last}_MM-DD-YYYY.xlsx` | Each hiring manager | Yes | One file per manager |
-| `assignments_needed.xlsx` | Office manager | Yes | Unassigned candidates + data issues |
+| `unassigned_MM-DD-YYYY.xlsx` | Office manager | Yes | Unassigned candidates + data issues |
 | `changes_this_week_MM-DD-YYYY.xlsx` | Office manager | Yes | Trend tracking, week-over-week |
 
 ---
@@ -46,9 +71,9 @@ Rows included:
 
 ---
 
-## Office Manager Workbook — `assignments_needed.xlsx`
+## Office Manager Workbook — `unassigned_<MM-DD-YYYY>.xlsx`
 
-One workbook, refreshed each run.
+One workbook, refreshed each run. Filename includes today's date, e.g. `unassigned_12-13-2026.xlsx`.
 
 **Tab 1 — Assignment Required**
 
@@ -78,17 +103,18 @@ Columns: Candidate Name, Email, Job Title, Status, Change vs Last Run, Days Wait
 | Candidate state | Manager assigned? | Routes to |
 |---|---|---|
 | `STUCK` | Yes | Hiring manager workbook Tab 1 |
-| `STUCK` | No | `assignments_needed.xlsx` Tab 1 |
+| `STUCK` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
 | `AGE_UNKNOWN` | Yes | Hiring manager workbook Tab 1 |
-| `AGE_UNKNOWN` | No | `assignments_needed.xlsx` Tab 1 |
+| `AGE_UNKNOWN` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
 | `NEEDS_REVIEW` | Yes | Hiring manager workbook Tab 1 |
-| `NEEDS_REVIEW` | No | `assignments_needed.xlsx` Tab 1 |
+| `NEEDS_REVIEW` | No | `unassigned_MM-DD-YYYY.xlsx` Tab 1 |
+| `STUCK` assigned to manager not in `managers.csv` | — | `unassigned_MM-DD-YYYY.xlsx` Tab 1 (unknown → redirected) |
 | Data issue (Warning/Conflict) | Yes | Hiring manager workbook Tab 2 |
-| Data issue (Warning/Conflict) | No | `assignments_needed.xlsx` Tab 2 |
+| Data issue (Warning/Conflict) | No | `unassigned_MM-DD-YYYY.xlsx` Tab 2 |
 | All rows | — | `summary.xlsx` (master, unchanged) |
-| `new` / `moved on` rows | — | `changes_this_week.xlsx` (office manager) |
+| `new` / `moved on` rows | — | `changes_this_week_MM-DD-YYYY.xlsx` (office manager) |
 
-**Rule:** assignment takes priority over issue type. Manager on record → their workbook.
+**Rule:** assignment takes priority over issue type. Manager on record → their workbook. Manager assigned but not in `managers.csv` → treated as unassigned (no workbook for an undeliverable recipient).
 
 ---
 
@@ -99,17 +125,17 @@ Run tool
   │
   ├─ Assigned rows ──► Hiring manager workbook (emailed)
   │
-  └─ Unassigned rows ─► assignments_needed.xlsx (emailed to office manager)
+  └─ Unassigned rows ─► unassigned_MM-DD-YYYY.xlsx (emailed to office manager)
          │
          ▼
-   python -m stuck_candidates assign
+   python stuck_candidates.py assign
    (interactive prompt, groups by job title, writes config/assignments.csv)
          │
          ▼
    Re-run tool on same export
          │
          ├─ Newly assigned ─► Respective hiring manager workbook (emailed)
-         └─ Still unassigned ─► assignments_needed.xlsx again (shrinking list)
+         └─ Still unassigned ─► unassigned_MM-DD-YYYY.xlsx again (shrinking list)
 ```
 
 ### `assign` sub-command UX
@@ -145,8 +171,8 @@ Add a `role` column to distinguish the office manager from hiring managers.
 | `email` | send address |
 | `role` | `hiring_manager` or `office_manager` |
 
-The tool reads all rows; `office_manager` rows receive `assignments_needed.xlsx`
-and `changes_this_week.xlsx`. `hiring_manager` rows receive their own workbook.
+The tool reads all rows; `office_manager` rows receive `unassigned_MM-DD-YYYY.xlsx`
+and `changes_this_week_MM-DD-YYYY.xlsx`. `hiring_manager` rows receive their own workbook.
 Both are emailed via SMTP.
 
 ---
@@ -157,8 +183,8 @@ Both are emailed via SMTP.
 |---|---|---|---|---|
 | `[Dana Walters]` (per manager) | `Dana_Walters_12-12-2026.xlsx` | Tab 1 — Candidate Follow-Ups | Hiring manager | One file + email per manager |
 | `Data Quality Issues` (rows where manager = Dana) | `Dana_Walters_12-12-2026.xlsx` | Tab 2 — Data Quality Issues | Hiring manager | Same email, same attachment |
-| `No Hiring Manager` | `assignments_needed.xlsx` | Tab 1 — Assignment Required | Office manager | |
-| `Data Quality Issues` (rows where no manager) | `assignments_needed.xlsx` | Tab 2 — Data Issues to Delegate | Office manager | Same attachment |
+| `No Hiring Manager` | `unassigned_MM-DD-YYYY.xlsx` | Tab 1 — Assignment Required | Office manager | |
+| `Data Quality Issues` (rows where no manager) | `unassigned_MM-DD-YYYY.xlsx` | Tab 2 — Data Issues to Delegate | Office manager | Same attachment |
 | `Changes This Week` | `changes_this_week_12-12-2026.xlsx` | Single tab | Office manager | Second attachment, same email |
 | `Overview` | `summary.xlsx` only | — | Nobody | Internal only, no email |
 
@@ -184,8 +210,8 @@ Attach:  Dana_Walters_12-12-2026.xlsx
 To:      officemanager@company.com
 Subject: Unassigned candidates + weekly changes — 12 Dec 2026
 Body:    3 candidates need assignment. 1 data issue has no manager. 5 changes this week.
-Attach:  assignments_needed.xlsx
-         changes_this_week_12-12-2026.xlsx
+Attach:  unassigned_12-13-2026.xlsx
+         changes_this_week_12-13-2026.xlsx
 ```
 
 ---

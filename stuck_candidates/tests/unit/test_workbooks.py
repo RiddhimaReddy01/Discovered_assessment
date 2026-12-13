@@ -63,8 +63,8 @@ def test_write_assignments_needed_filename():
     row = _stuck_row(manager_norm="")
     row["outcome"] = Outcome.STUCK_UNASSIGNED.value
     with tempfile.TemporaryDirectory() as tmp:
-        path = fn([row], [], tmp)
-        assert os.path.basename(path) == "assignments_needed.xlsx"
+        path = fn([row], [], tmp, "12-12-2026")
+        assert os.path.basename(path) == "unassigned_12-12-2026.xlsx"
 
 
 def test_write_assignments_needed_tab1_first_data_row_candidate_name():
@@ -72,7 +72,7 @@ def test_write_assignments_needed_tab1_first_data_row_candidate_name():
     row = _stuck_row(manager_norm="")
     row["outcome"] = Outcome.STUCK_UNASSIGNED.value
     with tempfile.TemporaryDirectory() as tmp:
-        path = fn([row], [], tmp)
+        path = fn([row], [], tmp, "12-12-2026")
         ws = load_workbook(path)["Assignment Required"]
         # row 1 is headers; row 2 is first data row — candidate name must appear somewhere
         data_row = [ws.cell(2, c).value for c in range(1, ws.max_column + 1)]
@@ -116,8 +116,8 @@ def test_write_outputs_no_assignments_needed_when_all_assigned():
              "email": "d@e.com", "role": "hiring_manager"},
         ])
         _writer.write_outputs([_stuck_row(manager_norm="dana wu")], [], _profile(1), managers_path, tmp)
-        assert not os.path.exists(os.path.join(tmp, "assignments_needed.xlsx")), \
-            "assignments_needed.xlsx must not be created when all rows have a manager"
+        assert not glob.glob(os.path.join(tmp, "unassigned_*.xlsx")), \
+            "unassigned_*.xlsx must not be created when all rows have a manager"
 
 
 # ── _write_manager_workbook ──────────────────────────────────────────────────
@@ -126,7 +126,7 @@ def test_write_manager_workbook_tab1_first_data_row_candidate_name():
     fn = _get("_write_manager_workbook")
     with tempfile.TemporaryDirectory() as tmp:
         path = fn("dana wu", [_stuck_row()], [],
-                  {"display_name": "Dana Wu", "email": ""}, tmp, "12-12-2026")
+                  {"display_name": "Dana Wu", "email": ""}, tmp, "12-12-2026", set())
         ws = load_workbook(path)["Candidate Follow-Ups"]
         data_row = [ws.cell(2, c).value for c in range(1, ws.max_column + 1)]
         assert "Ann Smith" in data_row, f"Candidate name missing from Tab 1 row 2; got {data_row}"

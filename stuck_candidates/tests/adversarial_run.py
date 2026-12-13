@@ -221,7 +221,9 @@ def a9():
         write_outputs(rows, [], DataProfile(rows_read=1), os.path.join(tmp, "mgr.csv"), tmp)
 
         import openpyxl
-        wb = openpyxl.load_workbook(os.path.join(tmp, "summary.xlsx"))
+        import glob as _glob
+        summary_files = _glob.glob(os.path.join(tmp, "summary_*.xlsx"))
+        wb = openpyxl.load_workbook(summary_files[0])
         found_in = [ws.title for ws in wb.worksheets
                     if ws.title not in ("Overview", "Changes This Week")
                     and any(row[0] == "Ghost" for row in ws.iter_rows(min_row=2, values_only=True) if row)]

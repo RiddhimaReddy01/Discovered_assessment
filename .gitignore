@@ -5,11 +5,17 @@ __pycache__/
 .pytest_cache/
 
 # Claude Code internals
-.claude/worktrees/
+.claude/
+
+# Compiled binaries
+*.exe
 
 # Runtime state (re-created on each run)
 stuck_candidates/data/history.json
 stuck_candidates/output/
+
+# Secrets
+stuck_candidates/.env
 
 # Excel temp lock files
 ~$*.xlsx

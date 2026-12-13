@@ -1,4 +1,5 @@
 """System test: real data file → full CLI → output written, no crash."""
+import glob
 import os
 import subprocess
 import sys
@@ -25,7 +26,7 @@ def test_given_data_runs_without_error():
 def test_given_data_produces_summary_xlsx():
     with tempfile.TemporaryDirectory() as tmp:
         _run_cli("--out", tmp)
-        assert os.path.exists(os.path.join(tmp, "summary.xlsx"))
+        assert glob.glob(os.path.join(tmp, "summary_*.xlsx"))
 
 
 def test_given_data_reports_stuck_candidates():

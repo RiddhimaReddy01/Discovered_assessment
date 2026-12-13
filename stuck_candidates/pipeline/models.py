@@ -20,6 +20,7 @@ class Warning:
     message: str
     name: str = ""
     email: str = ""
+    job_title: str = ""
 
 
 @dataclass

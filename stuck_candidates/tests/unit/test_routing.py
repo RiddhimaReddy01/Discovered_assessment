@@ -7,6 +7,7 @@ _write_manager_workbook and _write_assignments_needed are implemented
 in pipeline.writer — that is the expected failure mode.
 """
 import csv
+import glob
 import os
 import tempfile
 
@@ -62,16 +63,20 @@ def _dana_managers_csv(tmp_dir):
 
 # ── test 1: AGE_UNKNOWN + manager → manager workbook, NOT assignments_needed ─
 
-def test_age_unknown_with_manager_goes_to_manager_workbook():
+def test_age_unknown_with_manager_not_in_candidate_followups():
+    """Option A: age_unknown with manager must NOT appear in Candidate Follow-Ups."""
     with tempfile.TemporaryDirectory() as tmp:
         managers_path = _dana_managers_csv(tmp)
         rows = [_row(Outcome.AGE_UNKNOWN.value, manager_norm="dana wu")]
         _writer.write_outputs(rows, [], _profile(1), managers_path, tmp)
-        # manager file must exist
+        # no unassigned file — row has a manager
+        assert not glob.glob(os.path.join(tmp, "unassigned_*.xlsx"))
+        # manager workbook may or may not exist; if it does, Follow-Ups tab must be empty
         xlsx = [f for f in os.listdir(tmp) if f.startswith("Dana_Wu") and f.endswith(".xlsx")]
-        assert xlsx, "manager workbook not written for age_unknown row with a manager"
-        # assignments_needed must NOT exist
-        assert not os.path.exists(os.path.join(tmp, "assignments_needed.xlsx"))
+        for path in xlsx:
+            from openpyxl import load_workbook as _lw
+            ws = _lw(os.path.join(tmp, path))["Candidate Follow-Ups"]
+            assert ws.max_row < 2, "age_unknown row must not appear in Candidate Follow-Ups"
 
 
 # ── test 2: NEEDS_REVIEW + manager → manager workbook, NOT assignments_needed ─
@@ -83,7 +88,7 @@ def test_needs_review_with_manager_goes_to_manager_workbook():
         _writer.write_outputs(rows, [], _profile(1), managers_path, tmp)
         xlsx = [f for f in os.listdir(tmp) if f.startswith("Dana_Wu") and f.endswith(".xlsx")]
         assert xlsx, "manager workbook not written for needs_review row with a manager"
-        assert not os.path.exists(os.path.join(tmp, "assignments_needed.xlsx"))
+        assert not glob.glob(os.path.join(tmp, "unassigned_*.xlsx"))
 
 
 # ── test 3: AGE_UNKNOWN + no manager → assignments_needed ────────────────────
@@ -93,11 +98,10 @@ def test_age_unknown_without_manager_goes_to_assignments_needed():
         managers_path = _dana_managers_csv(tmp)
         rows = [_row(Outcome.AGE_UNKNOWN.value, manager_norm="")]
         _writer.write_outputs(rows, [], _profile(1), managers_path, tmp)
-        asgn = os.path.join(tmp, "assignments_needed.xlsx")
-        assert os.path.exists(asgn), "assignments_needed.xlsx not written for age_unknown row without manager"
-        wb = load_workbook(asgn)
-        ws = wb["Assignment Required"]
-        assert ws.max_row >= 2, "age_unknown row missing from assignments_needed Tab 1"
+        asgn_files = glob.glob(os.path.join(tmp, "unassigned_*.xlsx"))
+        assert asgn_files, "unassigned_*.xlsx not written for age_unknown row without manager"
+        ws = load_workbook(asgn_files[0])["Assignment Required"]
+        assert ws.max_row >= 2, "age_unknown row missing from unassigned Tab 1"
 
 
 # ── test 4: NEEDS_REVIEW + no manager → assignments_needed ───────────────────
@@ -107,11 +111,10 @@ def test_needs_review_without_manager_goes_to_assignments_needed():
         managers_path = _dana_managers_csv(tmp)
         rows = [_row(Outcome.NEEDS_REVIEW.value, manager_norm="")]
         _writer.write_outputs(rows, [], _profile(1), managers_path, tmp)
-        asgn = os.path.join(tmp, "assignments_needed.xlsx")
-        assert os.path.exists(asgn), "assignments_needed.xlsx not written for needs_review row without manager"
-        wb = load_workbook(asgn)
-        ws = wb["Assignment Required"]
-        assert ws.max_row >= 2, "needs_review row missing from assignments_needed Tab 1"
+        asgn_files = glob.glob(os.path.join(tmp, "unassigned_*.xlsx"))
+        assert asgn_files, "unassigned_*.xlsx not written for needs_review row without manager"
+        ws = load_workbook(asgn_files[0])["Assignment Required"]
+        assert ws.max_row >= 2, "needs_review row missing from unassigned Tab 1"
 
 
 # ── test 5: FINISHED rows → no per-manager file written ──────────────────────

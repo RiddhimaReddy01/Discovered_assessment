@@ -87,7 +87,7 @@ def test_happy_path_e2e():
         assert outcomes["d@x.com"] == Outcome.NEEDS_REVIEW.value
         assert outcomes["e@x.com"] == Outcome.AGE_UNKNOWN.value
         assert outcomes["f@x.com"] == Outcome.STUCK_UNASSIGNED.value
-        assert os.path.exists(os.path.join(out, "summary.xlsx"))
+        assert glob.glob(os.path.join(out, "summary_*.xlsx"))
 
 
 # ── ADR rules ─────────────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ def test_missing_managers_csv_still_writes():
     raw = [_row("x@x.com", "New Candidate", "2024-03-01", "dana wu")]
     with tempfile.TemporaryDirectory() as tmp:
         _, _, out, _ = _pipeline(raw, tmp, managers_path="/nonexistent/managers.csv")
-        assert os.path.exists(os.path.join(out, "summary.xlsx"))
+        assert glob.glob(os.path.join(out, "summary_*.xlsx"))
 
 
 def test_manager_name_collision_no_oversized_sheet():
@@ -194,19 +194,21 @@ def test_manager_name_collision_no_oversized_sheet():
     ]
     with tempfile.TemporaryDirectory() as tmp:
         _, _, out, _ = _pipeline(raw, tmp)
-        wb = openpyxl.load_workbook(os.path.join(out, "summary.xlsx"))
+        wb = openpyxl.load_workbook(glob.glob(os.path.join(out, "summary_*.xlsx"))[0])
         for name in wb.sheetnames:
             assert len(name) <= 31, f"sheet '{name}' is {len(name)} chars (Excel max is 31)"
 
 
-def test_corrupt_history_json_raises():
+def test_corrupt_history_json_treated_as_first_run():
+    # comparator.py catches JSONDecodeError and treats corrupt history as a first run
+    # (see adversarial T3 regression suite for full coverage)
     with tempfile.TemporaryDirectory() as tmp:
         hist = os.path.join(tmp, "history.json")
         with open(hist, "w") as fh:
             fh.write("{ not valid json }")
         rows, _ = normalize([_row()])
-        with pytest.raises(json.JSONDecodeError):
-            compare(rows, hist)
+        out, issues, last_run_date, _ = compare(rows, hist)
+        assert last_run_date is None, "corrupt history must be treated as first run"
 
 
 # ── Helpers for Phase 2 tests ─────────────────────────────────────────────────
@@ -234,7 +236,7 @@ def test_phase2_per_manager_workbook_exists():
         _, _, out, _ = _pipeline(raw, tmp, managers_path=mgr_path)
         # per-manager files are named like dana_wu_2024-03-15.xlsx (not summary.xlsx)
         per_manager = [f for f in glob.glob(os.path.join(out, "*_*.xlsx"))
-                       if not f.endswith("summary.xlsx")]
+                       if not os.path.basename(f).startswith(("summary_", "changes_this_week_", "unassigned_"))]
         assert len(per_manager) >= 1, "expected at least one per-manager workbook"
 
 
@@ -244,7 +246,7 @@ def test_phase2_assignments_needed_exists_when_unassigned():
     with tempfile.TemporaryDirectory() as tmp:
         raw = [_row("x@x.com", "New Candidate", "2024-03-01", manager="")]
         _, _, out, _ = _pipeline(raw, tmp)
-        assert os.path.exists(os.path.join(out, "assignments_needed.xlsx"))
+        assert glob.glob(os.path.join(out, "unassigned_*.xlsx"))
 
 
 def test_phase2_summary_xlsx_still_exists():
@@ -253,7 +255,7 @@ def test_phase2_summary_xlsx_still_exists():
     with tempfile.TemporaryDirectory() as tmp:
         raw = [_row("a@x.com", "New Candidate", "2024-03-10", "dana wu")]
         _, _, out, _ = _pipeline(raw, tmp)
-        assert os.path.exists(os.path.join(out, "summary.xlsx"))
+        assert glob.glob(os.path.join(out, "summary_*.xlsx"))
 
 
 def test_phase2_changes_this_week_file_written():

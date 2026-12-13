@@ -11,6 +11,8 @@ def compare(rows: List[dict], history_path: str) -> Tuple[List[dict], List[Warni
         with open(history_path) as fh:
             try:
                 history = json.load(fh)
+                if not isinstance(history, dict):
+                    history = {}  # valid JSON but wrong shape → treat as first run
             except json.JSONDecodeError:
                 history = {}  # corrupt file → treat as first run
         prev_data: dict = {

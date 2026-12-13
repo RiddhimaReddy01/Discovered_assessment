@@ -7,6 +7,12 @@ import os
 import sys
 from datetime import datetime
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv(override=False)
+except ImportError:
+    pass
+
 from pipeline.classifier import classify
 from pipeline.comparator import compare
 from pipeline.deduplicator import deduplicate
@@ -43,7 +49,13 @@ def _cmd_assign(argv) -> None:
         print(f"No managers found in {args.managers}.")
         return
 
-    manager_list = sorted(managers.items(), key=lambda x: x[1]["display_name"])
+    manager_list = sorted(
+        [(k, v) for k, v in managers.items() if v.get("role", "hiring_manager") == "hiring_manager"],
+        key=lambda x: x[1]["display_name"],
+    )
+    if not manager_list:
+        print("No hiring managers found (check the 'role' column in managers.csv).")
+        return
 
     by_job: dict = {}
     for row in rows:
@@ -85,13 +97,26 @@ def _cmd_assign(argv) -> None:
 
     file_exists = os.path.exists(args.assignments)
     os.makedirs(os.path.dirname(args.assignments) or ".", exist_ok=True)
+
+    # Load existing keys so we never append a duplicate (email_norm, job_norm)
+    existing_keys: set = set()
+    if file_exists:
+        with open(args.assignments, newline="", encoding="utf-8-sig") as _fh:
+            for _r in _csv.DictReader(_fh):
+                existing_keys.add((_r["email_norm"], _r["job_norm"]))
+
+    to_write = [a for a in new_assignments if (a["email_norm"], a["job_norm"]) not in existing_keys]
+    if not to_write:
+        print("All assignments already exist — nothing new to write.")
+        return
+
     with open(args.assignments, "a", newline="", encoding="utf-8") as fh:
         w = _csv.DictWriter(fh, fieldnames=["email_norm", "job_norm", "manager_norm"])
         if not file_exists:
             w.writeheader()
-        w.writerows(new_assignments)
+        w.writerows(to_write)
 
-    print(f"{len(new_assignments)} assignment(s) saved to {args.assignments}.")
+    print(f"{len(to_write)} assignment(s) saved to {args.assignments}.")
     print("Re-run the tool with the same export to send hiring manager emails.")
 
 
@@ -109,6 +134,7 @@ def main() -> None:
     parser.add_argument("--history",  default="data/history.json")
     parser.add_argument("--out",      default="output", help="Output directory for .xlsx files")
     parser.add_argument("--assignments", default="config/assignments.csv")
+    parser.add_argument("--eml-dir",  default=None, help="Write emails as .eml files to this directory instead of sending via SMTP")
     parser.add_argument("--metrics",  action="store_true", help="Show performance metrics after run")
     args = parser.parse_args()
 
@@ -161,7 +187,7 @@ def main() -> None:
         )
         sys.exit(1)
 
-    write_outputs(rows, all_issues, data_profile, args.managers, args.out, last_run_date, args.assignments)
+    _result = write_outputs(rows, all_issues, data_profile, args.managers, args.out, last_run_date, args.assignments)
 
     os.makedirs(os.path.dirname(args.history) or ".", exist_ok=True)
     with open(args.history, "w") as fh:
@@ -172,6 +198,17 @@ def main() -> None:
             ],
             "last_run": datetime.now().strftime("%Y-%m-%d %H:%M"),
         }, fh, indent=2)
+
+    from pipeline.emailer import send_emails as _send_emails
+    _mgr_files = {k: v for k, v in _result.items() if not k.startswith("_") and v}
+    _office_files = [v for k in ("_assignments_needed", "_changes_this_week") if (v := _result.get(k))]
+    try:
+        _send_emails(_mgr_files, _load_managers(args.managers), _office_files,
+                     datetime.now().strftime("%d %b %Y"), eml_dir=args.eml_dir,
+                     manager_counts=_result.get("_manager_counts", {}),
+                     office_counts=_result.get("_office_counts", {}))
+    except (RuntimeError, EnvironmentError, OSError) as _e:
+        print(f"Warning: email send skipped — {_e}")
 
     stuck_total = counts[Outcome.STUCK] + counts[Outcome.STUCK_UNASSIGNED]
     print(

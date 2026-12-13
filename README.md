@@ -4,6 +4,30 @@ Every Monday, the office manager at a 60-person home services company exports th
 
 ---
 
+## For the office manager — your Monday routine
+
+1. Export this week's applicant file from Discovered as a CSV or Excel file.
+2. Open a terminal in this folder and run:
+   ```
+   python stuck_candidates.py "your-file.csv"
+   ```
+3. Open the `output/` folder. You will find:
+   - **One Excel file per hiring manager** — it has already been emailed to them automatically. Open it to see what they received.
+   - **`assignments_needed.xlsx`** — candidates with no hiring manager yet. Review and run the assign command below if needed.
+   - **`changes_this_week.xlsx`** — who is new on the list this week and who has been resolved since last week.
+4. If any candidates in `assignments_needed.xlsx` need a manager, run:
+   ```
+   python stuck_candidates.py assign
+   ```
+   Follow the prompts. Then re-run step 2 on the same file — the newly assigned candidates will be emailed to their managers automatically.
+5. Done. The whole process takes under a minute.
+
+**If you see an error message:** check that the file path in step 2 is correct and that the file has the expected columns (Candidate Name, Email, Job Title, Status, Status Date, Hiring Manager). Full troubleshooting is in the [How to run](#how-to-run) section below.
+
+**First run note:** the week-over-week comparison has no history yet — every candidate will show as "first run" in the Changes tab. From the second run onward, it will show who is new and who has resolved.
+
+---
+
 ## What changed in Phase 2
 
 **The gap Phase 1 left:** Phase 1 wrote one `summary.xlsx` with all hiring managers' candidates combined. The office manager still had to open it, manually split it, and email each manager separately — the same two hours the tool was built to eliminate.
@@ -215,17 +239,7 @@ All cases above are covered by unit, integration, adversarial (13 scenarios), an
 
 ## How to run
 
-### Quick reference — every Monday
-
-```
-python stuck_candidates.py weekly-export.csv        # run, write files, send emails
-python stuck_candidates.py assign                   # assign any unassigned (if needed)
-python stuck_candidates.py weekly-export.csv        # re-run if you assigned anyone
-```
-
----
-
-### 1. Install (once)
+### Install (once)
 
 Requires Python 3.10+. Run from the `stuck_candidates/` folder:
 
@@ -235,73 +249,25 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-On macOS / Linux replace the activate line with `source .venv/bin/activate`.
+On macOS / Linux replace `.venv\Scripts\activate` with `source .venv/bin/activate`.
 
 ---
 
-### 2. Run the weekly export
+### 1. Generate output files
 
 ```powershell
-python stuck_candidates.py "C:\path\to\weekly-export.csv"
+python stuck_candidates.py "weekly-export.csv"
 ```
 
-Output files are written to `output/`. Open `output/summary_MM-DD-YYYY.xlsx` and start with the **Overview** tab. Emails are sent automatically at the end of the run if SMTP is configured (see step 4).
+That's it. The tool reads the export, classifies every candidate, and writes one Excel workbook per hiring manager plus two workbooks for the office manager — all to `output/`. If SMTP is configured (see step 2), it also sends the emails automatically.
 
-> If you see garbled characters on Windows, run `python -X utf8 stuck_candidates.py ...` instead.
+> On Windows, if you see garbled characters: `python -X utf8 stuck_candidates.py ...`
 
 ---
 
-### 3. Assign unassigned candidates to hiring managers
+### 2. Send emails
 
-If any candidates have no hiring manager on record, `output/unassigned.csv` is written and `unassigned_MM-DD-YYYY.xlsx` is emailed to the office manager. To assign them:
-
-```powershell
-python stuck_candidates.py assign
-```
-
-The tool groups candidates by job title, shows the candidates and their days stuck, and prompts for a manager choice:
-
-```
-3 unassigned job(s) found.
-
-  Job: Senior Recruiter, Enterprise Sales (2 candidates)
-    - Jordan Lee  (18 days)
-    - Casey Park  (12 days)
-
-    1. Dana Walters
-    2. Mike Chen
-    3. Priya Nair
-    0. Skip
-
-  Assign to > _
-```
-
-Assignments are saved to `config/assignments.csv` (append-only). Re-run the weekly command on the same export — assigned rows are promoted to the hiring manager's workbook and emailed.
-
-**Full delegation loop:**
-
-```
-Run tool
-  ├─ Assigned candidates ──► each manager's workbook + email  ✓
-  └─ Unassigned candidates ─► unassigned_MM-DD-YYYY.xlsx (emailed to office manager)
-         │
-         ▼
-   python stuck_candidates.py assign
-   (groups by job, writes config/assignments.csv)
-         │
-         ▼
-   Re-run tool on same export
-   ├─ Newly assigned ──► manager workbook + email  ✓
-   └─ Still unassigned ─► unassigned file again (shrinking list)
-```
-
----
-
-### 4. Send emails
-
-#### Option A — send via SMTP
-
-Set these environment variables (or add them to a `.env` file in `stuck_candidates/`):
+**Option A — automatic via SMTP.** Add these to a `.env` file in `stuck_candidates/`:
 
 ```
 SMTP_HOST=smtp.example.com
@@ -311,32 +277,41 @@ SMTP_PASS=yourpassword
 SMTP_FROM=you@example.com
 ```
 
-Then run normally — emails are sent automatically at the end of the run.
+Emails send automatically at the end of step 1. Each hiring manager gets their workbook. The office manager gets the unassigned file and the weekly changes file.
 
-**Email A — one per hiring manager:**
-```
-Subject: Your stuck candidates — 12 Dec 2026
-Body:    Hi Dana, 4 candidates need follow-up and 2 data quality issues need correction in ATS.
-Attach:  Dana_Walters_12-13-2026.xlsx
-```
-
-**Email B — one to the office manager:**
-```
-Subject: Unassigned candidates + weekly changes — 12 Dec 2026
-Body:    3 candidates need assignment. 1 data issue has no manager. 5 changes this week.
-Attach:  unassigned_12-13-2026.xlsx
-         changes_this_week_12-13-2026.xlsx
-```
-
-The office manager is the row with `role=office_manager` in `managers.csv`. If that row is absent, Email B is skipped with a warning but all other emails still send.
-
-#### Option B — write `.eml` drafts instead (no SMTP needed)
+**Option B — save as drafts, no SMTP needed:**
 
 ```powershell
 python stuck_candidates.py "weekly-export.csv" --eml-dir output/emails
 ```
 
-Each email is saved as a `.eml` file you can open and send manually in any email client.
+Writes one `.eml` file per email to `output/emails/`. Open any of them in your email client and send manually.
+
+---
+
+### 3. Assign unassigned candidates
+
+If any candidates have no hiring manager, run:
+
+```powershell
+python stuck_candidates.py assign
+```
+
+The tool groups them by job title and asks you to pick a manager for each group:
+
+```
+Job: Senior Recruiter, Enterprise Sales (2 candidates)
+  - Jordan Lee  (18 days)
+  - Casey Park  (12 days)
+
+  1. Dana Walters
+  2. Mike Chen
+  0. Skip
+
+Assign to > _
+```
+
+Assignments are saved to `config/assignments.csv`. Re-run step 1 on the same export — newly assigned candidates move into their manager's workbook and email.
 
 ---
 

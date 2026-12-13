@@ -1,0 +1,12 @@
+3 email(s) staged to output/proof_normal/emails/
+Done. 47 rows read -> 35 stuck candidates. Output: output/proof_normal/
+
+----------------------------------------------------------------------------------
+  Stuck Candidates - Metrics
+----------------------------------------------------------------------------------
+  File                            Rows Read  Stuck  Issues Found  Time (s)  Rows/sec  Mem (MB)
+----------------------------------------------------------------------------------
+  Running exercise_sample.csv...
+  exercise_sample.csv                    47     35             8      0.49        96      0.9
+----------------------------------------------------------------------------------
+

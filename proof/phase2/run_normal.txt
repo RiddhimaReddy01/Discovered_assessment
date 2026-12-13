@@ -1,0 +1,29 @@
+Phase 2 — Normal input run
+============================================================
+
+Input  : data/exercise_sample.csv (47 rows, real ATS export format)
+Command: python stuck_candidates.py data/exercise_sample.csv
+           --out output/proof_normal
+           --eml-dir output/proof_normal/emails
+           --metrics
+Exit   : 0
+
+Output
+------
+3 email(s) staged to output/proof_normal/emails/
+Done. 47 rows read -> 35 stuck candidates. Output: output/proof_normal/
+
+Metrics
+-------
+File                            Rows Read  Stuck  Issues Found  Time (s)  Rows/sec  Mem (MB)
+exercise_sample.csv                    47     35             8      0.51        93      0.9
+
+Files generated in output/proof_normal/
+----------------------------------------
+  Dana_Wu_12-13-2026.xlsx          — hiring manager workbook (Tab 1 candidates, Tab 2 data issues)
+  Mike_Torres_12-13-2026.xlsx      — hiring manager workbook
+  changes_this_week_12-13-2026.xlsx — office manager week-over-week view
+  summary_12-13-2026.xlsx          — master audit workbook (all tabs)
+  emails/hiring_dana_wu.eml        — Email A staged for Dana Wu
+  emails/hiring_mike_torres.eml    — Email A staged for Mike Torres
+  emails/office_manager.eml        — Email B staged for office manager

@@ -154,7 +154,8 @@ def _write_manager_workbook(manager_norm, m_rows, m_issues, manager_info, out_di
     wb.remove(wb.active)
 
     ws1 = wb.create_sheet("Candidate Follow-Ups")
-    _write_candidate_rows(ws1, _closest_to_hire_first(m_rows))
+    followup_rows = [r for r in m_rows if r.get("outcome") != Outcome.AGE_UNKNOWN.value]
+    _write_candidate_rows(ws1, _closest_to_hire_first(followup_rows))
 
     ws2 = wb.create_sheet("Data Quality Issues")
     _write_issue_rows(ws2, m_issues, key_lookup or {})

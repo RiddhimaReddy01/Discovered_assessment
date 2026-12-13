@@ -1,6 +1,6 @@
 from .models import Outcome, Warning, Conflict
 
-_MANAGER_OUTCOMES = {Outcome.STUCK.value, Outcome.NEEDS_REVIEW.value}
+_MANAGER_OUTCOMES = {Outcome.STUCK.value, Outcome.NEEDS_REVIEW.value, Outcome.AGE_UNKNOWN.value}
 _SKIP_OUTCOMES = {Outcome.NOT_STUCK.value, Outcome.FINISHED.value}
 _CHANGE_LABELS = {"new", "moved on"}
 
@@ -40,10 +40,6 @@ def route_rows(rows: list) -> tuple[dict, list, list]:
                 by_manager.setdefault(mgr, []).append(row)
             else:
                 unassigned.append(row)
-        elif outcome == Outcome.AGE_UNKNOWN.value:
-            if not mgr:
-                unassigned.append(row)
-            # with manager: row appears only in Data Quality Issues via Warning, not Follow-Ups
 
     return by_manager, unassigned, changes
 

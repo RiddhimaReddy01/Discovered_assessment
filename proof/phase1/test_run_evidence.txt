@@ -1,0 +1,12 @@
+Performance / robustness test run
+============================================================
+
+Input : large_10k.csv (standard column order)
+Time  : 3.77s
+Stdout: Done. 10350 rows read -> 4293 stuck candidates. Output: output/
+Exit  : 0
+
+Input : large_10k_reordered.csv (shuffled cols)
+Time  : 3.11s
+Stdout: Done. 10350 rows read -> 4293 stuck candidates. Output: output/
+Exit  : 0

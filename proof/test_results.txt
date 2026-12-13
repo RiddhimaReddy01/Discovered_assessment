@@ -1,0 +1,43 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-8.1.1, pluggy-1.6.0 -- C:\Users\riddh\AppData\Local\Microsoft\WindowsApps\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\riddh\OneDrive\Desktop\application_system\stuck_candidates
+configfile: pytest.ini
+plugins: anyio-3.7.1, dash-4.1.0, langsmith-0.7.30, asyncio-0.23.6, cov-6.0.0, mock-3.15.1
+asyncio: mode=Mode.STRICT
+collecting ... collected 193 items
+
+tests/integration/test_integration.py::test_happy_path_e2e PASSED        [  0%]
+tests/integration/test_integration.py::test_adr_day_limit_boundary PASSED [  1%]
+tests/integration/test_integration.py::test_adr_terminal_becomes_finished PASSED [  1%]
+tests/integration/test_integration.py::test_adr_no_manager_is_stuck_unassigned PASSED [  2%]
+tests/integration/test_integration.py::test_adr_unknown_status_is_needs_review PASSED [  2%]
+tests/integration/test_integration.py::test_empty_csv_stops PASSED       [  3%]
+tests/integration/test_integration.py::test_missing_required_column_stops PASSED [  3%]
+tests/integration/test_integration.py::test_duplicate_rows_deduped_and_invariant_holds PASSED [  4%]
+tests/integration/test_integration.py::test_future_date_becomes_needs_review PASSED [  4%]
+tests/integration/test_integration.py::test_malformed_date_becomes_age_unknown PASSED [  5%]
+tests/integration/test_integration.py::test_missing_config_file_raises PASSED [  5%]
+tests/integration/test_integration.py::test_missing_managers_csv_still_writes PASSED [  6%]
+tests/integration/test_integration.py::test_manager_name_collision_no_oversized_sheet PASSED [  6%]
+tests/integration/test_integration.py::test_corrupt_history_json_treated_as_first_run PASSED [  7%]
+tests/integration/test_integration.py::test_phase2_per_manager_workbook_exists PASSED [  7%]
+tests/integration/test_integration.py::test_phase2_assignments_needed_exists_when_unassigned PASSED [  8%]
+tests/integration/test_integration.py::test_phase2_summary_xlsx_still_exists PASSED [  8%]
+tests/integration/test_integration.py::test_phase2_changes_this_week_file_written PASSED [  9%]
+tests/system/test_e2e.py::test_e2e_01_normal_weekly_run PASSED           [  9%]
+tests/system/test_e2e.py::test_e2e_02_missing_manager PASSED             [ 10%]
+tests/system/test_e2e.py::test_e2e_03_known_manager_unclear_data PASSED  [ 10%]
+tests/system/test_e2e.py::test_e2e_04_unknown_manager_unclear_data PASSED [ 11%]
+tests/system/test_e2e.py::test_e2e_05_no_stuck_candidates PASSED         [ 11%]
+tests/system/test_e2e.py::test_e2e_06_no_office_manager_configured PASSED [ 12%]
+tests/system/test_e2e.py::test_e2e_07_all_candidates_unassigned PASSED   [ 12%]
+tests/system/test_e2e.py::test_e2e_08_empty_export PASSED                [ 13%]
+tests/system/test_e2e.py::test_e2e_09_second_weekly_run_with_history PASSED [ 13%]
+tests/system/test_e2e.py::test_e2e_10_assignment_and_reprocessing PASSED [ 14%]
+tests/system/test_e2e.py::test_e2e_11_repeated_execution_same_cycle PASSED [ 15%]
+tests/system/test_e2e.py::test_e2e_12_simulated_smtp_failure PASSED      [ 15%]
+tests/system/test_e2e.py::test_e2e_13_dry_run_no_smtp_credentials PASSED [ 16%]
+tests/system/test_system.py::test_given_data_runs_without_error PASSED   [ 16%]
+tests/system/test_system.py::test_given_data_produces_summary_xlsx PASSED [ 17%]
+tests/system/test_system.py::test_given_data_reports_stuck_candidates 

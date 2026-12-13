@@ -172,6 +172,86 @@ The tool still requires two manual steps: the office manager exports the CSV her
 
 ---
 
+## Phase 2 — after judge feedback
+
+The Phase 1 tool produced one `summary.xlsx` with a tab per hiring manager. The judge's feedback was direct: the office manager still had to manually split that file and email each manager their tab. That is part of the two hours the tool was supposed to eliminate.
+
+Phase 2 fixes the last mile. One command now produces one send-ready file per hiring manager, emails it automatically, and sends the office manager her own files. The office manager's job is: run the command, done.
+
+---
+
+### What changed in the output
+
+| File | Who receives it | Emailed? |
+|---|---|---|
+| `summary.xlsx` | Internal only — master record | No |
+| `{First}_{Last}_MM-DD-YYYY.xlsx` | Each hiring manager | Yes — automatically |
+| `assignments_needed.xlsx` | Office manager | Yes — automatically |
+| `changes_this_week_MM-DD-YYYY.xlsx` | Office manager | Yes — automatically |
+
+Each hiring manager workbook has two tabs: **Candidate Follow-Ups** (their stuck candidates, same columns as before) and **Data Quality Issues** (problems in their candidates' rows — always present, even if empty).
+
+`assignments_needed.xlsx` has the same two-tab structure for the office manager: candidates with no hiring manager on record, and data issues with no manager to route to.
+
+---
+
+### Where each candidate goes
+
+| Candidate state | Manager on record? | Routes to |
+|---|---|---|
+| Stuck / Age unknown / Needs review | Yes | That manager's workbook, Tab 1 |
+| Stuck / Age unknown / Needs review | No | `assignments_needed.xlsx`, Tab 1 |
+| Data issue (warning or conflict) | Yes | That manager's workbook, Tab 2 |
+| Data issue (warning or conflict) | No | `assignments_needed.xlsx`, Tab 2 |
+| All rows | — | `summary.xlsx` (master, unchanged) |
+| New or moved-on rows | — | `changes_this_week.xlsx` (office manager) |
+
+Manager assignment takes priority. If a candidate has a manager on record, everything about that candidate — the stuck flag and any data issues — goes to that manager's workbook.
+
+---
+
+### The delegation loop — what happens when no manager is assigned
+
+The office manager receives `assignments_needed.xlsx` after each run. If she needs to assign candidates from it, she runs:
+
+```
+python stuck_candidates.py assign
+```
+
+This is an interactive prompt that groups unassigned candidates by job title (one prompt per job, not per candidate) and writes the assignments to `config/assignments.csv`. Re-running the tool on the same export then routes those candidates to the right manager and emails their workbook. The list in `assignments_needed.xlsx` shrinks each cycle until everyone is assigned.
+
+---
+
+### Email delivery — now automated
+
+Step 1 from the original roadmap ("add an email send at the end of the pipeline") shipped in Phase 2.
+
+Emails go out automatically at the end of every run via SMTP. One email per hiring manager attaches their workbook. One email to the office manager attaches `assignments_needed.xlsx` and `changes_this_week.xlsx`. Email bodies are dynamic — the candidate and issue counts in each body are pulled from the actual output at send time.
+
+SMTP credentials live in environment variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). A failure sending to one manager does not abort the others. For testing without a live SMTP server, the `--eml-dir` flag writes emails as `.eml` files to disk instead.
+
+---
+
+### What still needs to be built
+
+Steps 2 and 3 from the original roadmap are still open:
+
+**Step 2 — Remove the export step.** The office manager still exports manually from Discovered. An API connection or watched-folder would remove this step.
+
+**Step 3 — Track accepted offers.** Still the highest-value gap. An accepted offer still looks stuck at Offer Sent because there is no Hired status in the export. This needs a conversation with the customer before the tool can be fully trusted.
+
+---
+
+### Acceptance criteria — Definition of Done
+
+Before writing any code, I defined what a successful Monday morning looks like for the office manager and translated it into six formal acceptance criteria covering: functional correctness (the three customer-described scenarios), data integrity (the row accounting invariant), exception handling (nine edge conditions), actionable output, repeatability, and a five-step customer acceptance workflow.
+
+See: `My definition of done.pdf` at the repo root.
+
+Note: sections 3.4 and 3.7 of that document reflect the Phase 1 output format (tabs in a single summary workbook, manual email delivery). Phase 2 changed both — the output is now per-manager workbooks and email is automated. The functional correctness, integrity, exception handling, and repeatability criteria in sections 3.1–3.3 and 3.5–3.6 are unchanged and fully met.
+
+---
+
 ## What reuses across 200 customers
 
 The pipeline itself — validate, normalize, deduplicate, classify, compare, write — has no assumptions baked in about which ATS the data came from. Every customer-specific value lives in config, not in code. That means:

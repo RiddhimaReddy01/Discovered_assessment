@@ -1,0 +1,37 @@
+Phase 2 — Scale run (10,350 rows)
+============================================================
+
+Input  : data/large_10k.csv (10,350 rows, generated scale test)
+Command: python stuck_candidates.py data/large_10k.csv
+           --out output/proof_10k
+           --eml-dir output/proof_10k/emails
+           --metrics
+Exit   : 0
+
+Output
+------
+4 email(s) staged to output/proof_10k/emails/
+Done. 10350 rows read -> 7495 stuck candidates. Output: output/proof_10k/
+
+Metrics
+-------
+File                            Rows Read  Stuck  Issues Found  Time (s)  Rows/sec  Mem (MB)
+large_10k.csv                      10350   7495          2086     32.29       321     42.2
+
+Files generated in output/proof_10k/
+--------------------------------------
+  Dana_Wu_12-13-2026.xlsx
+  Mike_Torres_12-13-2026.xlsx
+  Jan_Smith_12-13-2026.xlsx        — third manager workbook
+  unassigned_12-13-2026.xlsx
+  changes_this_week_12-13-2026.xlsx
+  summary_12-13-2026.xlsx
+  unassigned.csv
+  emails/hiring_dana_wu.eml
+  emails/hiring_mike_torres.eml
+  emails/hiring_jan_smith.eml
+  emails/office_manager.eml
+
+Note: Phase 1 comparison — same 10k file ran in 3.77s (Phase 1 produced only
+summary.xlsx with no per-manager split, no emails). Phase 2 produces 4 workbooks
++ 4 staged emails in 32s — overhead is the xlsx writes, not pipeline logic.

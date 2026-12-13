@@ -1,0 +1,50 @@
+Phase 2 — Messy input run (robustness test)
+============================================================
+
+Input  : data/messy_input.csv (10 rows, deliberately bad data)
+         Defects injected:
+           - Duplicate row (Alex Jordan — backward status move)
+           - Missing Status Date (Sam Nguyen — age_unknown)
+           - Excel serial date (Jordan Park — 45970)
+           - Exact duplicate row (Jordan Park — identical rows)
+           - Unknown status value (Casey Moon — "FlexWork")
+           - Future date (Avery Kim — 2026-12-20)
+           - No hiring manager (Remi Clark, Lee Torres)
+           - Anonymous row (blank name + blank email)
+Command: python stuck_candidates.py data/messy_input.csv
+           --out output/proof_messy
+           --eml-dir output/proof_messy/emails
+           --metrics
+Exit   : 0
+
+Output
+------
+3 email(s) staged to output/proof_messy/emails/
+Done. 10 rows read -> 5 stuck candidates. Output: output/proof_messy/
+
+Metrics
+-------
+File                            Rows Read  Stuck  Issues Found  Time (s)  Rows/sec  Mem (MB)
+messy_input.csv                        10      5             5      0.27        36      0.7
+
+What the pipeline caught
+------------------------
+  - Duplicate rows merged — latest status kept, conflict flagged
+  - Excel serial date 45970 converted correctly
+  - Identical duplicate row silently dropped (deduplication)
+  - Unknown status "FlexWork" → needs_review, flagged in Data Quality
+  - Future date 2026-12-20 → needs_review, flagged in Data Quality
+  - Blank Status Date → age_unknown, flagged in Data Quality
+  - Unassigned candidates routed to unassigned workbook
+
+Files generated in output/proof_messy/
+----------------------------------------
+  Dana_Wu_12-13-2026.xlsx
+  Mike_Torres_12-13-2026.xlsx
+  unassigned_12-13-2026.xlsx       — candidates with no hiring manager
+  changes_this_week_12-13-2026.xlsx
+  summary_12-13-2026.xlsx
+  unassigned.csv                   — input for assign sub-command
+  emails/hiring_dana_wu.eml
+  emails/hiring_mike_torres.eml
+  emails/office_manager.eml

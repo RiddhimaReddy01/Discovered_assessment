@@ -1,0 +1,12 @@
+3 email(s) staged to output/proof_messy/emails/
+Done. 10 rows read -> 5 stuck candidates. Output: output/proof_messy/
+
+----------------------------------------------------------------------------------
+  Stuck Candidates - Metrics
+----------------------------------------------------------------------------------
+  File                            Rows Read  Stuck  Issues Found  Time (s)  Rows/sec  Mem (MB)
+----------------------------------------------------------------------------------
+  Running messy_input.csv...
+  messy_input.csv                        10      5             5      0.33        30      0.7
+----------------------------------------------------------------------------------
+

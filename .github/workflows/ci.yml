@@ -59,3 +59,9 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt pytest
       - run: pytest tests/test_adversarial_*.py
+      - run: python tests/adversarial_run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adversarial-report
+          path: stuck_candidates/tests/adversarial_report.md

@@ -63,7 +63,7 @@ Quick links for the assessor:
 - **Per-manager workbooks** — one `{First}_{Last}_MM-DD-YYYY.xlsx` per hiring manager with their candidates (Tab 1) and their data issues (Tab 2). Tab 2 is always present even with zero issues, so the manager always sees the full picture.
 - **`unassigned_MM-DD-YYYY.xlsx`** — office manager workbook for candidates with no manager on record. Feeds the `assign` sub-command.
 - **`changes_this_week_MM-DD-YYYY.xlsx`** — office manager's week-over-week view as a standalone file.
-- **`emailer.py`** — SMTP delivery at the end of every run. One SMTP connection for the whole batch. One manager failing does not abort the rest. `--eml-dir` stages `.eml` drafts for testing without a live SMTP server.
+- **`emailer.py`** — SMTP delivery at the end of every run. One SMTP connection for the whole batch. One manager failing does not abort the rest. `--eml-dir` stages `.eml` drafts for testing without a live SMTP server. Email delivery was chosen over a web UI because the office manager's goal is for managers to receive their list automatically — a web app would still require her to open it, copy results, and forward them manually every week.
 - **`assign` sub-command** — interactive prompt that groups unassigned candidates by job title and writes assignments to `config/assignments.csv` (append-only). Re-running on the same export promotes newly assigned candidates to their manager's workbook.
 - **`role` column in `managers.csv`** — distinguishes `hiring_manager` from `office_manager`. Old two-column files default to `hiring_manager` with a warning so nothing breaks.
 

@@ -49,3 +49,13 @@ This test opens an Excel file with a leading empty row before the actual header.
 | A13 | Reporting | Second duplicate-reporting path for future dates | Separate code path from A10; same symptom, different fix | `5c939b5` |
 
 All 13 adversarial tests pass. Full test output: `stuck_candidates/tests/adversarial_run.py`.
+
+---
+
+## Parallel work
+
+Two forms of parallelism were used.
+
+**CI parallel test suites.** The GitHub Actions workflow runs unit, integration, and system tests as three independent jobs simultaneously. The adversarial suite is a fourth job gated on all three passing — it only runs when the pipeline is clean. This structure was a deliberate choice: catching a unit failure does not block the system tests from running, and the full picture arrives faster than a sequential run.
+
+**Spec-first agent isolation for Phase 2.** Before the agent wrote any Phase 2 code, I wrote the full output format spec: exact file names, tab names, column names, email subjects, and routing rules. The agent then implemented against the spec, not against an open-ended description. This is equivalent to running a separate "spec agent" and "implementation agent" in sequence with a shared written contract — the spec was the handoff, not a conversation. The routing correction (see above) was caught because the spec existed before the code: the agent's first implementation diverged from it, which is how I spotted the error.

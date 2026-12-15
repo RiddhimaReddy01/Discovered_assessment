@@ -151,12 +151,15 @@ def main() -> None:
         all_issues.extend(issues)
 
         _dated = [r["status_date"] for r in rows if r.get("status_date")]
-        if _dated and (datetime.now().date() - max(_dated)).days > 7:
-            print(
-                f"\033[33mWarning: newest status date is {max(_dated)} "
-                f"({(datetime.now().date() - max(_dated)).days} days ago) — "
-                f"check this is this week's export.\033[0m"
-            )
+        if _dated:
+            _max_date = datetime.strptime(max(_dated), "%Y-%m-%d").date()
+            _age = (datetime.now().date() - _max_date).days
+            if _age > 7:
+                print(
+                    f"\033[33mWarning: newest status date is {_max_date} "
+                    f"({_age} days ago) — "
+                    f"check this is this week's export.\033[0m"
+                )
 
         data_profile = profile(rows)
         rows_read = data_profile.rows_read

@@ -1,5 +1,7 @@
 # Stuck Candidates Tool
 
+[![CI](https://github.com/RiddhimaReddy01/Discovered_assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/RiddhimaReddy01/Discovered_assessment/actions/workflows/ci.yml)
+
 Every Monday, the office manager at a 60-person home services company exports the week's applicants and spends two hours figuring out who's stuck — who finished their assessment but nobody called, who was invited to interview but never booked. This tool classifies, generates, and delivers each manager's list in one command.
 
 ---
@@ -11,11 +13,14 @@ Quick links for the assessor:
 - **Definition of done** — [`My definition of done.pdf`](My%20definition%20of%20done.pdf)
 - **Original submission** — commit `e91a4f0` (Phase 1 baseline, before Phase 2 work)
 - **Feedback and revision decisions** — [`docs/feedback_revision.md`](docs/feedback_revision.md)
+- **Phase 2 design plan** — [`docs/revised_design_plan.md`](docs/revised_design_plan.md)
+- **Phase 2 build log** — [`docs/phase_2_built.md`](docs/phase_2_built.md)
 - **Raw agent logs** — [`session_logs/`](session_logs/)
 - **Test results and adversarial findings** — [`stuck_candidates/tests/`](stuck_candidates/tests/)
 - **Sample generated outputs** — [`proof/`](proof/)
 - **Reuse and next steps** — [`Short_Note_Whats_next_Phase_1.pdf`](Short_Note_Whats_next_Phase_1.pdf)
 - **Engineering internals** (pipeline design, routing, robustness matrix) — [`docs/engineering.md`](docs/engineering.md)
+- **Agent workflow and mistakes caught** — [`docs/agent_workflow.md`](docs/agent_workflow.md)
 
 ---
 
@@ -53,12 +58,20 @@ Quick links for the assessor:
 **What was built in Phase 2:**
 
 - **`router.py`** — splits classified rows and data issues into three buckets: `by_manager` (stuck rows with a known manager), `unassigned` (no manager), and `changes` (week-over-week movers). Keeps `write_outputs` simple — it receives pre-grouped data, not a flat list to filter itself.
+
+  **Routing rule:** manager on record → their workbook. Manager name not in `managers.csv` → unassigned (writing to an undeliverable address would silently lose candidates).
 - **Per-manager workbooks** — one `{First}_{Last}_MM-DD-YYYY.xlsx` per hiring manager with their candidates (Tab 1) and their data issues (Tab 2). Tab 2 is always present even with zero issues, so the manager always sees the full picture.
 - **`unassigned_MM-DD-YYYY.xlsx`** — office manager workbook for candidates with no manager on record. Feeds the `assign` sub-command.
 - **`changes_this_week_MM-DD-YYYY.xlsx`** — office manager's week-over-week view as a standalone file.
 - **`emailer.py`** — SMTP delivery at the end of every run. One SMTP connection for the whole batch. One manager failing does not abort the rest. `--eml-dir` stages `.eml` drafts for testing without a live SMTP server.
 - **`assign` sub-command** — interactive prompt that groups unassigned candidates by job title and writes assignments to `config/assignments.csv` (append-only). Re-running on the same export promotes newly assigned candidates to their manager's workbook.
 - **`role` column in `managers.csv`** — distinguishes `hiring_manager` from `office_manager`. Old two-column files default to `hiring_manager` with a warning so nothing breaks.
+
+---
+
+## Running this for a second customer
+
+A new customer is a new `config/` folder — no code changes. The thresholds (`config/settings.yaml`), hiring managers and their email addresses (`config/managers.csv`), and manual assignments (`config/assignments.csv`) are all external to the pipeline. Point the tool at a different config directory and it runs independently for that customer. The only code that would change between customers is if their Discovered export uses different column names — `reader.py` normalises headers, so minor variations are already handled.
 
 ---
 
@@ -92,6 +105,8 @@ Thresholds live in `config/settings.yaml` — customer can change them without t
 ---
 
 ## How to run
+
+Exit codes: `0` = success, `1` = success with issues to review, `2` = error.
 
 ### Install (once)
 
@@ -353,7 +368,7 @@ Note: "Changes this week" shows 1 because this was the second run against the sa
 
 8. **How often does a manager handle something but forget to update Discovered?** If it's common, the stuck list will always have false positives. Good to know upfront so we can set the right expectations.
 
-*The following questions arise now that emails are sent automatically (Phase 2):*
+*The following questions arise from Phase 2 (automated email delivery — now built):*
 
 9. **Does the office manager want a copy of every email sent to hiring managers?** Right now she sends them but doesn't receive them. If a manager says "I never got it," there's no audit trail.
 
@@ -382,7 +397,7 @@ Right now `managers.csv` has to be edited by hand — a typo in an email address
 **Step 2 — Automate the weekly export.**
 Right now the office manager exports the file manually every Monday. Options in preference order based on what Discovered supports: (1) API pull on a schedule — cleanest, no human step; (2) webhook that fires on every status change — real-time but more complex; (3) watched folder — she drops the file, the tool runs automatically. Start with whichever Discovered actually offers.
 
-**Step 3 — Done (core): automated email delivery.**
+**Step 3 — Done (core): automated email delivery.** *(shipped in Phase 2)*
 Each hiring manager now receives their own workbook by email. The office manager receives the unassigned file and the weekly changes file in one email. No manual splitting or forwarding.
 
 Still open from the full Step 3 vision:

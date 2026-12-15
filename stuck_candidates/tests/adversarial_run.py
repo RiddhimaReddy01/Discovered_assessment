@@ -355,3 +355,4 @@ with open(report_path, "w", encoding="utf-8") as fh:
         fh.write(f"- {name}\n")
 
 print(f"\nReport written to {report_path}")
+sys.exit(0 if all(s == "PASS" for _, s, _ in results) else 1)

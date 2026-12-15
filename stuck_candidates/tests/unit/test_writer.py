@@ -605,6 +605,20 @@ def test_assign_excludes_office_managers(capsys):
         assert "Dana Wu" in out, "Hiring manager must still appear"
 
 
+# ── Formula injection prevention ─────────────────────────────────────────────
+
+def test_formula_injection_candidate_name_prefixed():
+    """Candidate name starting with '=' must be written as "'=..." to block spreadsheet injection."""
+    fn = _get("_write_manager_workbook")
+    row = _stuck_row()
+    row["Candidate Name"] = "=SUM(A1:A10)"
+    with tempfile.TemporaryDirectory() as tmp:
+        path = fn("dana wu", [row], [],
+                  {"display_name": "Dana Wu", "email": ""}, tmp, "12-12-2026", set())
+        ws = load_workbook(path)["Candidate Follow-Ups"]
+        assert ws.cell(2, 1).value == "'=SUM(A1:A10)"
+
+
 # T5b — that unknown manager never gets an .eml (no email address to send to)
 def test_T5_unknown_manager_no_email_staged():
     from pipeline.emailer import send_emails

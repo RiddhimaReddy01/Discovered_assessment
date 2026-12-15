@@ -69,6 +69,31 @@ Quick links for the assessor:
 
 ---
 
+## Why Excel and automated email delivery
+
+The customer already works with spreadsheets and email every Monday. The primary source of friction is the two hours spent identifying stuck candidates, separating reports, and distributing follow-ups.
+
+| Approach | Benefit | Trade-off |
+|---|---|---|
+| Web application | Interactive review, filtering, and corrections | Introduces another application to maintain and access |
+| Email drafts | Familiar workflow with human oversight | Still requires manual distribution |
+| Excel + automated email | Familiar format, editable reports, automated distribution | Requires initial configuration; less interactive control |
+
+Excel and automated email delivery minimises changes to the customer's existing workflow. Hiring managers receive actionable reports directly in their inboxes; the office manager handles exceptions and assignments. It also supports scheduled execution, potentially eliminating the need to initiate the process manually each Monday.
+
+**When I would introduce a web application:** if customer feedback showed that reviewing exceptions, assigning candidates, or tracking follow-ups remained time-consuming after this tool shipped. The existing modular pipeline could back that interface without rewriting the business logic.
+
+**How I would measure success:**
+- Weekly administrative time reduced from 120 minutes to under 10 minutes.
+- Zero manual report splitting and distribution.
+- Every applicant accounted for.
+- No duplicate email deliveries.
+- Fewer candidates remaining stuck across consecutive weeks.
+
+These are proposed metrics to validate with the customer, not guarantees.
+
+---
+
 ## Running this for a second customer
 
 A new customer is a new `config/` folder — no code changes. The thresholds (`config/settings.yaml`), hiring managers and their email addresses (`config/managers.csv`), and manual assignments (`config/assignments.csv`) are all external to the pipeline. Point the tool at a different config directory and it runs independently for that customer. The only code that would change between customers is if their Discovered export uses different column names — `reader.py` normalises headers, so minor variations are already handled.
@@ -215,7 +240,8 @@ Edit `config/managers.csv` — one row per person:
 normalized_name,display_name,email,role
 dana wu,Dana Wu,dana.wu@example.com,hiring_manager
 mike torres,Mike Torres,mike.torres@example.com,hiring_manager
-jan smith,Jan Smith,jan.smith@example.com,office_manager
+jan smith,Jan Smith,jan.smith@example.com,hiring_manager
+riddhima reddy,Riddhima Reddy,riddhimareddy1@gmail.com,office_manager
 ```
 
 - `normalized_name` — manager name from the ATS export, lowercased, punctuation removed. Must match exactly.
@@ -263,7 +289,7 @@ Every run writes these files to the `--out` folder (default: `output/`):
 | **Overview** | Run date, total records, stuck count, manager breakdown at a glance |
 | **[Manager Name]** | One tab per manager — their stuck candidates, sorted closest-to-hire first |
 | **No Hiring Manager** | Stuck candidates with no manager + rows where the status date is unreadable |
-| **Changes This Week** | Every stuck candidate labelled `new`, `still stuck`, `moved on`, or `first run` vs. last week |
+| **Changes This Week** | Candidates that are `new` this week, `moved on` since last run, or `resolved / left export` (was stuck last run, gone from this export) |
 | **Data Quality Issues** | Every problem the tool found — unreadable dates, duplicates, unknown statuses |
 
 ---
@@ -324,8 +350,9 @@ Single tab. Same data as the Changes This Week tab in `summary.xlsx`:
 | Email | Candidate email |
 | Job Title | Role applied for |
 | Status | Current pipeline stage |
-| Days Waiting | Days in current stage |
+| Hiring Manager | Manager on record for this candidate |
 | Change vs Last Run | `new` (appeared this week), `moved on` (was stuck, now resolved), `resolved / left export` (on last run, missing this week) |
+| Days Waiting | Days in current stage |
 
 ---
 
